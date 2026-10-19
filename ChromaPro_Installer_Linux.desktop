@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Chroma Pro Installer
+Comment=Install Chroma Pro suite for DaVinci Resolve
+Exec=python3 installer_app.py
+Icon=preferences-color
+Terminal=false
+Categories=Graphics;AudioVideo;Video;

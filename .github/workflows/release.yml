@@ -1,0 +1,172 @@
+name: Build & Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows Installer (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Generate LUTs & Package Resources
+        run: |
+          python tools/generate_all_luts.py
+          python tools/package_bundle.py
+
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+
+      - name: Compile Standalone Installer Executable
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --add-data "dist/DaVinci_Resolve_Pack;dist/DaVinci_Resolve_Pack" --name "ChromaPro_Windows_Setup" installer_app.py
+
+      - name: Upload Windows Executable Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/ChromaPro_Windows_Setup.exe
+
+  build-macos:
+    name: Build macOS Package (.zip)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Generate LUTs & Package Resources
+        run: |
+          python3 tools/generate_all_luts.py
+          python3 tools/package_bundle.py
+
+      - name: Create macOS Distributable Archive
+        run: |
+          mkdir -p macos_dist/ChromaPro_macOS
+          cp -R dist/DaVinci_Resolve_Pack macos_dist/ChromaPro_macOS/dist
+          cp installer_app.py macos_dist/ChromaPro_macOS/
+          cp ChromaPro_Installer_macOS.command macos_dist/ChromaPro_macOS/
+          cp installers/install_mac.sh macos_dist/ChromaPro_macOS/
+          chmod +x macos_dist/ChromaPro_macOS/*.command macos_dist/ChromaPro_macOS/*.sh
+          cd macos_dist && zip -r ../ChromaPro_macOS.zip ChromaPro_macOS/
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-installer
+          path: ChromaPro_macOS.zip
+
+  build-linux:
+    name: Build Linux Package (.tar.gz)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Generate LUTs & Package Resources
+        run: |
+          python3 tools/generate_all_luts.py
+          python3 tools/package_bundle.py
+
+      - name: Create Linux Distributable Archive
+        run: |
+          mkdir -p linux_dist/ChromaPro_Linux
+          cp -R dist/DaVinci_Resolve_Pack linux_dist/ChromaPro_Linux/dist
+          cp installer_app.py linux_dist/ChromaPro_Linux/
+          cp ChromaPro_Installer_Linux.desktop linux_dist/ChromaPro_Linux/
+          cp installers/install_linux.sh linux_dist/ChromaPro_Linux/
+          chmod +x linux_dist/ChromaPro_Linux/*.sh
+          tar -czvf ChromaPro_Linux.tar.gz -C linux_dist ChromaPro_Linux
+
+      - name: Upload Linux Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-installer
+          path: ChromaPro_Linux.tar.gz
+
+  create-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-macos, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: release_assets/
+
+      - name: Download macOS Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-installer
+          path: release_assets/
+
+      - name: Download Linux Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-installer
+          path: release_assets/
+
+      - name: Determine Tag
+        id: vars
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+          else
+            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create Release & Upload Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.vars.outputs.tag }}
+          name: Chroma Pro ${{ steps.vars.outputs.tag }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          body: |
+            ## 🎨 Chroma Pro for DaVinci Resolve — ${{ steps.vars.outputs.tag }}
+            
+            Descarga directa de los instaladores en 1 solo clic (sin necesidad de clonar ni descargar el código fuente):
+
+            ### 📥 Descargas Disponibles
+            * **Windows**: [`ChromaPro_Windows_Setup.exe`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_Windows_Setup.exe) (Doble clic para instalar automáticamente)
+            * **macOS**: [`ChromaPro_macOS.zip`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_macOS.zip) (Doble clic sobre `ChromaPro_Installer_macOS.command`)
+            * **Linux**: [`ChromaPro_Linux.tar.gz`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_Linux.tar.gz)
+
+            ### ✨ Novedades y Contenido Incluido
+            * **30 LUTs de Conversión de Cámara**: Soporte de alta fidelidad para **Apple iPhone Log (iPhone 15/16 Pro)**, Sony S-Log3/2, Canon C-Log 1/2/3, Panasonic V-Log, Blackmagic Film, Fuji, DJI, ARRI, RED.
+            * **65 LUTs Creativas**: Commercial, Ethereal Green, Cinema Warm, Cinema Blue, Terra Tones, Signature.
+            * **13 Finishing Profiles**: Perfiles maestros de acabado Hollywood.
+            * **Plugin DCTL con Aceleración GPU**: Todos los 11 módulos interactivos en tiempo real.
+          files: |
+            release_assets/ChromaPro_Windows_Setup.exe
+            release_assets/ChromaPro_macOS.zip
+            release_assets/ChromaPro_Linux.tar.gz

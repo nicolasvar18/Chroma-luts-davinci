@@ -1,6 +1,15 @@
 # Chroma Pro - Plugin Suite para DaVinci Resolve
 *(Equivalente de Alto Rendimiento a ToneLab Chroma para Windows, macOS y Linux)*
 
+[![Latest Release](https://img.shields.io/github/v/release/nicolasvar18/Chroma-luts-davinci?color=orange&label=Version)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
+[![DaVinci Resolve](https://img.shields.io/badge/DaVinci%20Resolve-17%20%7C%2018%20%7C%2019%20Studio-orange)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
+
+> ### 📥 [Descargar Instalador Directo (GitHub Releases)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
+> * **Windows**: [`ChromaPro_Windows_Setup.exe`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest) (Doble clic e instalar)
+> * **macOS**: [`ChromaPro_macOS.zip`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
+> * **Linux**: [`ChromaPro_Linux.tar.gz`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
+
 **Chroma Pro** es un plugin profesional todo-en-uno para **DaVinci Resolve** diseñado para transformar material grabado en perfiles planos **LOG o RAW** (con soporte de máxima precisión para **Apple Log de iPhone 15/16 Pro**) a espacio de color estándar **Rec.709**, integrando además 65 LUTs creativas, 13 perfiles de acabado (*finishing*), grano fílmico analógico, halación óptica y controles avanzados de corrección de color en un único panel/nodo.
 
 ---
