@@ -227,7 +227,9 @@ static OfxStatus ActionDescribe(OfxImageEffectHandle effect) {
 
     gPropSuite->propSetString(effectProps, kOfxPropLabel, 0, "Chroma Pro");
     gPropSuite->propSetString(effectProps, kOfxPropShortLabel, 0, "Chroma Pro");
-    gPropSuite->propSetString(effectProps, kOfxPropLongLabel, 0, "ToneLab Chroma Pro Suite");
+    gPropSuite->propSetString(effectProps, kOfxPropLongLabel, 0, "Chroma Pro Suite");
+    gPropSuite->propSetString(effectProps, kOfxPropPluginDescription, 0, "Professional Color Grading & Camera Log Transform");
+    gPropSuite->propSetString(effectProps, kOfxImageEffectPluginPropGrouping, 0, "Color");
     gPropSuite->propSetString(effectProps, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
     gPropSuite->propSetString(effectProps, kOfxImageEffectPropSupportedContexts, 1, kOfxImageEffectContextGeneral);
 

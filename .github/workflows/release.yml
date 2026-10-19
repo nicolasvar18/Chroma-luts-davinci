@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build-windows:
-    name: Build Windows Installer (.exe)
+    name: Build Windows Installer (.exe & .ofx)
     runs-on: windows-latest
     steps:
       - name: Checkout Repository
@@ -32,6 +32,20 @@ jobs:
           python tools/generate_all_luts.py
           python tools/package_bundle.py
 
+      - name: Compile Native Windows OpenFX Plugin
+        shell: bash
+        run: |
+          mkdir -p build && cd build
+          cmake -DCMAKE_BUILD_TYPE=Release ..
+          cmake --build . --config Release
+          cd ..
+          mkdir -p dist/ChromaPro.ofx.bundle/Contents/Win64
+          if [ -f build/Release/ChromaPro.ofx ]; then
+            cp build/Release/ChromaPro.ofx dist/ChromaPro.ofx.bundle/Contents/Win64/
+          elif [ -f build/ChromaPro.ofx ]; then
+            cp build/ChromaPro.ofx dist/ChromaPro.ofx.bundle/Contents/Win64/
+          fi
+
       - name: Install PyInstaller
         run: pip install pyinstaller
 
@@ -46,7 +60,7 @@ jobs:
           path: dist/ChromaPro_Windows_Setup.exe
 
   build-macos:
-    name: Build macOS Package (.zip)
+    name: Build macOS Package (Universal 2 .ofx & .zip)
     runs-on: macos-latest
     steps:
       - name: Checkout Repository
@@ -62,10 +76,20 @@ jobs:
           python3 tools/generate_all_luts.py
           python3 tools/package_bundle.py
 
+      - name: Compile Native macOS OpenFX Plugin (Universal 2: Apple Silicon + Intel)
+        run: |
+          mkdir -p build && cd build
+          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" ..
+          cmake --build . --config Release
+          cd ..
+          mkdir -p dist/ChromaPro.ofx.bundle/Contents/MacOS
+          cp build/ChromaPro.ofx dist/ChromaPro.ofx.bundle/Contents/MacOS/
+
       - name: Create macOS Distributable Archive
         run: |
           mkdir -p macos_dist/ChromaPro_macOS
           cp -R dist/DaVinci_Resolve_Pack macos_dist/ChromaPro_macOS/dist
+          cp -R dist/ChromaPro.ofx.bundle macos_dist/ChromaPro_macOS/dist/
           cp installer_app.py macos_dist/ChromaPro_macOS/
           cp ChromaPro_Installer_macOS.command macos_dist/ChromaPro_macOS/
           cp installers/install_mac.sh macos_dist/ChromaPro_macOS/
@@ -79,7 +103,7 @@ jobs:
           path: ChromaPro_macOS.zip
 
   build-linux:
-    name: Build Linux Package (.tar.gz)
+    name: Build Linux Package (.ofx & .tar.gz)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
@@ -95,10 +119,20 @@ jobs:
           python3 tools/generate_all_luts.py
           python3 tools/package_bundle.py
 
+      - name: Compile Native Linux OpenFX Plugin
+        run: |
+          mkdir -p build && cd build
+          cmake -DCMAKE_BUILD_TYPE=Release ..
+          cmake --build . --config Release
+          cd ..
+          mkdir -p dist/ChromaPro.ofx.bundle/Contents/Linux-x86-64
+          cp build/ChromaPro.ofx dist/ChromaPro.ofx.bundle/Contents/Linux-x86-64/
+
       - name: Create Linux Distributable Archive
         run: |
           mkdir -p linux_dist/ChromaPro_Linux
           cp -R dist/DaVinci_Resolve_Pack linux_dist/ChromaPro_Linux/dist
+          cp -R dist/ChromaPro.ofx.bundle linux_dist/ChromaPro_Linux/dist/
           cp installer_app.py linux_dist/ChromaPro_Linux/
           cp ChromaPro_Installer_Linux.desktop linux_dist/ChromaPro_Linux/
           cp installers/install_linux.sh linux_dist/ChromaPro_Linux/
@@ -158,10 +192,18 @@ jobs:
 
             ### 📥 Descargas Disponibles
             * **Windows**: [`ChromaPro_Windows_Setup.exe`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_Windows_Setup.exe) (Doble clic para instalar automáticamente)
-            * **macOS**: [`ChromaPro_macOS.zip`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_macOS.zip) (Doble clic sobre `ChromaPro_Installer_macOS.command`)
+            * **macOS**: [`ChromaPro_macOS.zip`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_macOS.zip) (Incluye binario Universal 2 Apple Silicon / Intel)
             * **Linux**: [`ChromaPro_Linux.tar.gz`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_Linux.tar.gz)
 
-            ### ✨ Novedades y Contenido Incluido
+            ###  Nota importante para macOS (Gatekeeper)
+            Si macOS muestra el aviso *"ChromaPro está dañado y debería trasladarse al basurero"* debido a la cuarentena de Apple, abre la Terminal y ejecuta:
+            ```bash
+            xattr -cr ~/Downloads/ChromaPro_macOS
+            ```
+            *(O escribe `xattr -cr ` en la Terminal y arrastra la carpeta descargada a la ventana)*.
+
+            ### ✨ Contenido Incluido
+            * **OpenFX Plugin**: Aparece en **Effects -> Library** bajo la sección **Color** para arrastrar directamente a los nodos.
             * **30 LUTs de Conversión de Cámara**: Soporte de alta fidelidad para **Apple iPhone Log (iPhone 15/16 Pro)**, Sony S-Log3/2, Canon C-Log 1/2/3, Panasonic V-Log, Blackmagic Film, Fuji, DJI, ARRI, RED.
             * **65 LUTs Creativas**: Commercial, Ethereal Green, Cinema Warm, Cinema Blue, Terra Tones, Signature.
             * **13 Finishing Profiles**: Perfiles maestros de acabado Hollywood.

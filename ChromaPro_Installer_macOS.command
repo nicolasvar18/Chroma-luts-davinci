@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
-# Double-click launcher for macOS Finder
-cd "$(dirname "$0")"
+# =============================================================================
+# Chroma Pro - macOS Double-Click Launcher with Gatekeeper Fix
+# =============================================================================
 
-if command -v python3 &>/dev/null; then
-    python3 installer_app.py
+DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$DIR"
+
+# Quitar cuarentena de Apple automáticamente a todos los archivos
+echo "Desbloqueando atributos de seguridad de macOS..."
+xattr -cr "$DIR" 2>/dev/null || true
+
+if [ -f "$DIR/installers/install_mac.sh" ]; then
+    bash "$DIR/installers/install_mac.sh"
+elif command -v python3 &>/dev/null; then
+    python3 "$DIR/installer_app.py"
 elif command -v python &>/dev/null; then
-    python installer_app.py
+    python "$DIR/installer_app.py"
 else
-    # Fallback to automated bash installer
-    bash installers/install_mac.sh
+    echo "[!] No se encontro un ejecutor compatible en este Mac."
 fi

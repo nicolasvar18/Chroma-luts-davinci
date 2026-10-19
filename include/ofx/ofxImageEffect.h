@@ -26,6 +26,8 @@ extern "C" {
 #define kOfxImageEffectPropSupportedComponents "OfxImageEffectPropSupportedComponents"
 #define kOfxImageEffectPropSupportsTiles "OfxImageEffectPropSupportsTiles"
 #define kOfxImageEffectPropSupportsMultiResolution "OfxImageEffectPropSupportsMultiResolution"
+#define kOfxImageEffectPluginPropGrouping "OfxImageEffectPluginPropGrouping"
+#define kOfxImageEffectPluginPropSingleInstance "OfxImageEffectPluginPropSingleInstance"
 
 #define kOfxBitDepthNone "OfxBitDepthNone"
 #define kOfxBitDepthByte "OfxBitDepthByte"
