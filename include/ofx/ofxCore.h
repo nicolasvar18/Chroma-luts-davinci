@@ -1,6 +1,8 @@
 #ifndef _ofxCore_h_
 #define _ofxCore_h_
 
+#include <stddef.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -107,6 +109,7 @@ typedef struct OfxPlugin {
 #define kOfxPropTypeEffect "OfxTypeImageEffect"
 #define kOfxPropInstanceData "OfxPropInstanceData"
 #define kOfxPropChangeReason "OfxPropChangeReason"
+#define kOfxPropTime "OfxPropTime"
 #define kOfxChangeUserEdited "OfxChangeUserEdited"
 #define kOfxChangePluginEdited "OfxChangePluginEdited"
 #define kOfxChangeTime "OfxChangeTime"

@@ -45,7 +45,7 @@ extern "C" {
 #define kOfxImageEffectPropRenderWindow "OfxImageEffectPropRenderWindow"
 
 typedef struct OfxImageEffectSuiteV1 {
-    OfxPropertySetHandle (*getPropertySet)(OfxImageEffectHandle imageEffect);
+    OfxStatus (*getPropertySet)(OfxImageEffectHandle imageEffect, OfxPropertySetHandle *propertySet);
     OfxStatus (*clipDefine)(OfxImageEffectHandle imageEffect, const char *name, OfxPropertySetHandle *propertySet);
     OfxStatus (*clipGetHandle)(OfxImageEffectHandle imageEffect, const char *name, OfxImageClipHandle *clip, OfxPropertySetHandle *propertySet);
     OfxStatus (*clipGetPropertySet)(OfxImageClipHandle clip, OfxPropertySetHandle *propHandle);
