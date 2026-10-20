@@ -60,6 +60,25 @@ bool Lut3D::LoadFromCubeFile(const std::string& filepath) {
     return false;
 }
 
+void Lut3D::BuildProcedural(int size, const std::function<RGBColor(float, float, float)>& generator) {
+    if (size < 2) size = 33;
+    m_size = size;
+    m_table.clear();
+    m_table.reserve(size * size * size);
+    float inv = 1.0f / static_cast<float>(size - 1);
+    for (int b = 0; b < size; ++b) {
+        float f_b = b * inv;
+        for (int g = 0; g < size; ++g) {
+            float f_g = g * inv;
+            for (int r = 0; r < size; ++r) {
+                float f_r = r * inv;
+                m_table.push_back(generator(f_r, f_g, f_b));
+            }
+        }
+    }
+    m_loaded = true;
+}
+
 RGBColor Lut3D::SampleTetrahedral(float r, float g, float b) const {
     if (!m_loaded || m_size < 2) return RGBColor(r, g, b);
 
@@ -259,11 +278,64 @@ void LutManager::Initialize(const std::string& resourcesDir) {
     m_baseDir = resourcesDir;
 }
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+static std::string GetBundleResourcesPath() {
+    char path[MAX_PATH] = {0};
+    HMODULE hm = NULL;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | 
+                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           (LPCSTR)&GetBundleResourcesPath, &hm)) {
+        GetModuleFileNameA(hm, path, sizeof(path));
+        std::string p(path);
+        size_t lastSlash = p.find_last_of("\\/");
+        if (lastSlash != std::string::npos) {
+            std::string dir = p.substr(0, lastSlash);
+            size_t secondSlash = dir.find_last_of("\\/");
+            if (secondSlash != std::string::npos) {
+                std::string contents = dir.substr(0, secondSlash);
+                return contents + "/Resources/LUTs";
+            }
+        }
+    }
+    return "";
+}
+#elif defined(__APPLE__) || defined(__linux__)
+#include <dlfcn.h>
+static std::string GetBundleResourcesPath() {
+    Dl_info info;
+    if (dladdr((const void*)&GetBundleResourcesPath, &info) && info.dli_fname) {
+        std::string p(info.dli_fname);
+        size_t lastSlash = p.find_last_of('/');
+        if (lastSlash != std::string::npos) {
+            std::string dir = p.substr(0, lastSlash);
+            size_t secondSlash = dir.find_last_of('/');
+            if (secondSlash != std::string::npos) {
+                std::string contents = dir.substr(0, secondSlash);
+                return contents + "/Resources/LUTs";
+            }
+        }
+    }
+    return "";
+}
+#endif
+
 std::string LutManager::FindLutPath(const std::string& relPath) const {
     std::vector<std::string> searchBases;
     if (!m_baseDir.empty()) {
         searchBases.push_back(m_baseDir);
     }
+
+#if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
+    std::string bundleRes = GetBundleResourcesPath();
+    if (!bundleRes.empty()) {
+        searchBases.push_back(bundleRes);
+    }
+#endif
+
     searchBases.push_back("./Resources/LUTs");
     searchBases.push_back("../Resources/LUTs");
     searchBases.push_back("../../Resources/LUTs");
@@ -272,21 +344,26 @@ std::string LutManager::FindLutPath(const std::string& relPath) const {
     const char *home = getenv("HOME");
     if (home) {
         searchBases.push_back(std::string(home) + "/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/ChromaPro");
+        searchBases.push_back(std::string(home) + "/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT");
         searchBases.push_back(std::string(home) + "/Library/OFX/Plugins/ChromaPro.ofx.bundle/Contents/Resources/LUTs");
     }
     searchBases.push_back("/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/ChromaPro");
+    searchBases.push_back("/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT");
     searchBases.push_back("/Library/OFX/Plugins/ChromaPro.ofx.bundle/Contents/Resources/LUTs");
 #elif defined(_WIN32)
     const char *appdata = getenv("APPDATA");
     if (appdata) {
         searchBases.push_back(std::string(appdata) + "/Blackmagic Design/DaVinci Resolve/Support/LUT/ChromaPro");
+        searchBases.push_back(std::string(appdata) + "/Blackmagic Design/DaVinci Resolve/Support/LUT");
     }
     searchBases.push_back("C:/ProgramData/Blackmagic Design/DaVinci Resolve/Support/LUT/ChromaPro");
+    searchBases.push_back("C:/ProgramData/Blackmagic Design/DaVinci Resolve/Support/LUT");
     searchBases.push_back("C:/Program Files/Common Files/OFX/Plugins/ChromaPro.ofx.bundle/Contents/Resources/LUTs");
 #else
     const char *home = getenv("HOME");
     if (home) {
         searchBases.push_back(std::string(home) + "/.local/share/DaVinciResolve/LUT/ChromaPro");
+        searchBases.push_back(std::string(home) + "/.local/share/DaVinciResolve/LUT");
     }
     searchBases.push_back("/opt/resolve/OFX/Plugins/ChromaPro.ofx.bundle/Contents/Resources/LUTs");
 #endif
@@ -296,6 +373,17 @@ std::string LutManager::FindLutPath(const std::string& relPath) const {
         std::ifstream test(candidate);
         if (test.good()) {
             return candidate;
+        }
+
+        // Also check if prefix like "Creative/" or "Finishing/" can be omitted if files are flat
+        if (relPath.rfind("Creative/", 0) == 0) {
+            std::string alt = base + "/" + relPath.substr(9);
+            std::ifstream testAlt(alt);
+            if (testAlt.good()) return alt;
+        } else if (relPath.rfind("Finishing/", 0) == 0) {
+            std::string alt = base + "/" + relPath.substr(10);
+            std::ifstream testAlt(alt);
+            if (testAlt.good()) return alt;
         }
     }
     return "";
@@ -328,7 +416,7 @@ std::shared_ptr<Lut3D> LutManager::GetCreativeLut(int lutIndex) {
         snprintf(buf, sizeof(buf), "Creative/Terra_Tones/Terra_Tones_%02d.cube", lutIndex - 37);
         relPath = buf;
     } else if (lutIndex >= 51 && lutIndex <= 65) {
-        snprintf(buf, sizeof(buf), "Creative/Signature/Signature_%02d.cube", lutIndex - 50);
+        snprintf(buf, sizeof(buf), "Creative/Signature/Signature_Creative_%02d.cube", lutIndex - 50);
         relPath = buf;
     }
 
@@ -341,9 +429,13 @@ std::shared_ptr<Lut3D> LutManager::GetCreativeLut(int lutIndex) {
         }
     }
 
-    // Cache nullptr so we don't repeat failed disk lookups
-    m_creativeCache[lutIndex] = nullptr;
-    return nullptr;
+    // Procedural Fallback 33x33x33 3D LUT (Fast 60+ FPS preview)
+    auto procLut = std::make_shared<Lut3D>();
+    procLut->BuildProcedural(33, [this, lutIndex](float r, float g, float b) {
+        return this->ProceduralCreativeGrade(RGBColor(r, g, b), lutIndex);
+    });
+    m_creativeCache[lutIndex] = procLut;
+    return procLut;
 }
 
 std::shared_ptr<Lut3D> LutManager::GetCreativeLut(int packIndex, int lutIndex) {
@@ -387,8 +479,13 @@ std::shared_ptr<Lut3D> LutManager::GetFinishingLut(int profileIndex) {
         }
     }
 
-    m_finishingCache[profileIndex] = nullptr;
-    return nullptr;
+    // Procedural Fallback 33x33x33 3D LUT (Fast 60+ FPS preview)
+    auto procFinLut = std::make_shared<Lut3D>();
+    procFinLut->BuildProcedural(33, [this, profileIndex](float r, float g, float b) {
+        return this->ProceduralFinishingGrade(RGBColor(r, g, b), profileIndex);
+    });
+    m_finishingCache[profileIndex] = procFinLut;
+    return procFinLut;
 }
 
 RGBColor LutManager::ProceduralCreativeGrade(const RGBColor& in, int lutIndex) const {

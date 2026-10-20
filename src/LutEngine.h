@@ -7,6 +7,7 @@
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+#include <functional>
 
 namespace Chroma {
 
@@ -16,6 +17,7 @@ public:
     ~Lut3D();
 
     bool LoadFromCubeFile(const std::string& filepath);
+    void BuildProcedural(int size, const std::function<RGBColor(float, float, float)>& generator);
     bool IsLoaded() const { return m_loaded; }
     int GetSize() const { return m_size; }
     const std::string& GetTitle() const { return m_title; }

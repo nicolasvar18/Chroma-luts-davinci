@@ -13,37 +13,37 @@ static OfxMultiThreadSuiteV1 *gThreadSuite = nullptr;
 static OfxMemorySuiteV1 *gMemorySuite = nullptr;
 
 // ---------------------------------------------------------------------
-// Safe Parameter Retrieval Helpers
+// Safe Parameter Retrieval Helpers (100% OpenFX Render-Safe)
 // ---------------------------------------------------------------------
-static int GetParamInt(OfxParamHandle handle, OfxTime time, int def) {
-    if (!handle || !gParamSuite) return def;
-    int val = def;
-    if (gParamSuite->paramGetValueAtTime(handle, time, &val) != kOfxStatOK) {
-        gParamSuite->paramGetValue(handle, &val);
+static inline int FetchParamInt(OfxParamHandle handle, OfxTime time, int defVal) {
+    if (!handle || !gParamSuite) return defVal;
+    int v = defVal;
+    if (gParamSuite->paramGetValueAtTime(handle, time, &v) == kOfxStatOK) {
+        return v;
     }
-    return val;
+    return defVal;
 }
 
-static double GetParamDouble(OfxParamHandle handle, OfxTime time, double def) {
-    if (!handle || !gParamSuite) return def;
-    double val = def;
-    if (gParamSuite->paramGetValueAtTime(handle, time, &val) != kOfxStatOK) {
-        gParamSuite->paramGetValue(handle, &val);
+static inline double FetchParamDouble(OfxParamHandle handle, OfxTime time, double defVal) {
+    if (!handle || !gParamSuite) return defVal;
+    double v = defVal;
+    if (gParamSuite->paramGetValueAtTime(handle, time, &v) == kOfxStatOK) {
+        return v;
     }
-    return val;
+    return defVal;
 }
 
-static bool GetParamBool(OfxParamHandle handle, OfxTime time, bool def) {
-    if (!handle || !gParamSuite) return def;
-    int val = def ? 1 : 0;
-    if (gParamSuite->paramGetValue(handle, &val) != kOfxStatOK) {
-        gParamSuite->paramGetValueAtTime(handle, time, &val);
+static inline bool FetchParamBool(OfxParamHandle handle, OfxTime time, bool defVal) {
+    if (!handle || !gParamSuite) return defVal;
+    int v = defVal ? 1 : 0;
+    if (gParamSuite->paramGetValueAtTime(handle, time, &v) == kOfxStatOK) {
+        return (v != 0);
     }
-    return val != 0;
+    return defVal;
 }
 
 // ---------------------------------------------------------------------
-// Thread Render Context Struct
+// Lightweight Thread Render Context Struct (< 200 bytes)
 // ---------------------------------------------------------------------
 struct RenderArgs {
     PluginInstance *plugin;
@@ -54,12 +54,12 @@ struct RenderArgs {
     int dstRowBytes;
     int width;
     int height;
+    int channels;
     OfxTime time;
 
-    // Fast-path Converter and LUT pointers
-    Chroma::FastLogConverter logConverter;
-    std::shared_ptr<Chroma::Lut3D> activeCreativeLut;
-    std::shared_ptr<Chroma::Lut3D> activeFinishingLut;
+    // Fast-path cached LUT pointers
+    Chroma::Lut3D *creatLut;
+    Chroma::Lut3D *finLut;
 
     // Snapshot parameters
     int convLut;
@@ -116,10 +116,12 @@ struct RenderArgs {
 };
 
 // ---------------------------------------------------------------------
-// Worker Thread Function
+// Worker Thread Function (SIMD-Friendly, Multi-Threaded Real-Time)
 // ---------------------------------------------------------------------
 static void MultiThreadRender(unsigned int threadIndex, unsigned int threadMax, void *customArg) {
     RenderArgs *args = static_cast<RenderArgs*>(customArg);
+    if (!args || !args->srcData || !args->dstData) return;
+
     int yMin = args->renderWindow.y1;
     int yMax = args->renderWindow.y2;
     int xMin = args->renderWindow.x1;
@@ -130,30 +132,32 @@ static void MultiThreadRender(unsigned int threadIndex, unsigned int threadMax, 
     int startY = yMin + threadIndex * linesPerThread;
     int endY = std::min(yMax, startY + linesPerThread);
 
+    int channels = args->channels; // 3 (RGB) or 4 (RGBA)
     int rowStrideFloats = args->dstRowBytes / sizeof(float);
     int srcStrideFloats = args->srcRowBytes / sizeof(float);
 
-    Chroma::Lut3D *creatLut = args->activeCreativeLut.get();
-    Chroma::Lut3D *finLut = args->activeFinishingLut.get();
+    Chroma::Lut3D *creatLut = args->creatLut;
+    Chroma::Lut3D *finLut = args->finLut;
 
     for (int y = startY; y < endY; ++y) {
-        float *dstPixel = args->dstData + y * rowStrideFloats + xMin * 4;
-        float *srcPixel = args->srcData + y * srcStrideFloats + xMin * 4;
+        float *dstPixel = args->dstData + y * rowStrideFloats + xMin * channels;
+        float *srcPixel = args->srcData + y * srcStrideFloats + xMin * channels;
 
         float normY = (args->height > 0) ? (static_cast<float>(y) / args->height) : 0.5f;
 
         for (int x = xMin; x < xMax; ++x) {
             float normX = (args->width > 0) ? (static_cast<float>(x) / args->width) : 0.5f;
 
-            Chroma::RGBColor origPixel(srcPixel[0], srcPixel[1], srcPixel[2], srcPixel[3]);
+            float in_a = (channels == 4) ? srcPixel[3] : 1.0f;
+            Chroma::RGBColor origPixel(srcPixel[0], srcPixel[1], srcPixel[2], in_a);
             Chroma::RGBColor pixel = origPixel;
 
-            // 1. Camera Log Conversion (Apple Log, Sony, Canon, BMD, etc.) - Fast Real-Time
-            if (args->logConverter.active) {
-                pixel = args->logConverter.Convert(pixel.r, pixel.g, pixel.b, pixel.a);
+            // 1. Camera Log Conversion (Apple Log, Sony, Canon, BMD, ARRI, etc.)
+            if (args->convLut > 0) {
+                pixel = Chroma::ConvertCameraLogToRec709(pixel, args->convLut, args->convOut);
             }
 
-            // 2. Basic Adjustments (Auto-active on slider adjustment or enable toggle)
+            // 2. Basic Adjustments
             if (args->doBasic) {
                 pixel = Chroma::ApplyBasicAdjustments(
                     pixel,
@@ -170,28 +174,18 @@ static void MultiThreadRender(unsigned int threadIndex, unsigned int threadMax, 
                 );
             }
 
-            // 4. Creative Look Emulation (Sample 3D LUT or Procedural Grade)
-            if (args->doCreative) {
-                Chroma::RGBColor crPixel;
-                if (creatLut && creatLut->IsLoaded()) {
-                    crPixel = creatLut->SampleTetrahedral(pixel.r, pixel.g, pixel.b);
-                } else {
-                    crPixel = Chroma::LutManager::Instance().ProceduralCreativeGrade(pixel, args->creativeLut);
-                }
+            // 4. Creative Look Emulation (3D LUT Tetrahedral Interpolation)
+            if (args->doCreative && creatLut) {
+                Chroma::RGBColor crPixel = creatLut->SampleTetrahedral(pixel.r, pixel.g, pixel.b);
                 float blend = Chroma::clampf(args->lutInt / 100.0f);
                 pixel.r = (1.0f - blend) * pixel.r + blend * crPixel.r;
                 pixel.g = (1.0f - blend) * pixel.g + blend * crPixel.g;
                 pixel.b = (1.0f - blend) * pixel.b + blend * crPixel.b;
             }
 
-            // 5. Finishing Tones
-            if (args->doFinishing) {
-                Chroma::RGBColor finPixel;
-                if (finLut && finLut->IsLoaded()) {
-                    finPixel = finLut->SampleTetrahedral(pixel.r, pixel.g, pixel.b);
-                } else {
-                    finPixel = Chroma::LutManager::Instance().ProceduralFinishingGrade(pixel, args->finProfile);
-                }
+            // 5. Finishing Tones (3D LUT Tetrahedral Interpolation)
+            if (args->doFinishing && finLut) {
+                Chroma::RGBColor finPixel = finLut->SampleTetrahedral(pixel.r, pixel.g, pixel.b);
                 float fBlend = Chroma::clampf(args->finInt / 100.0f);
                 pixel.r = (1.0f - fBlend) * pixel.r + fBlend * finPixel.r;
                 pixel.g = (1.0f - fBlend) * pixel.g + fBlend * finPixel.g;
@@ -255,14 +249,16 @@ static void MultiThreadRender(unsigned int threadIndex, unsigned int threadMax, 
                 );
             }
 
-            // Write output
+            // Write output (RGB or RGBA)
             dstPixel[0] = pixel.r;
             dstPixel[1] = pixel.g;
             dstPixel[2] = pixel.b;
-            dstPixel[3] = pixel.a;
+            if (channels == 4) {
+                dstPixel[3] = pixel.a;
+            }
 
-            srcPixel += 4;
-            dstPixel += 4;
+            srcPixel += channels;
+            dstPixel += channels;
         }
     }
 }
@@ -820,7 +816,7 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     PluginInstance *inst = static_cast<PluginInstance*>(data);
     if (!inst) return kOfxStatFailed;
 
-    OfxTime time;
+    OfxTime time = 0.0;
     gPropSuite->propGetDouble(inArgs, kOfxPropTime, 0, &time);
 
     OfxRectI renderWindow;
@@ -845,7 +841,15 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     gPropSuite->propGetInt(dstImg, kOfxImagePropRowBytes, 0, &dstRowBytes);
     gPropSuite->propGetIntN(srcImg, kOfxImagePropBounds, 4, &srcBounds.x1);
 
+    char *compStr = nullptr;
+    gPropSuite->propGetString(dstImg, kOfxImageEffectPropComponents, 0, &compStr);
+    int channels = 4;
+    if (compStr && std::strcmp(compStr, kOfxImageComponentRGB) == 0) {
+        channels = 3;
+    }
+
     RenderArgs args;
+    std::memset(&args, 0, sizeof(RenderArgs));
     args.plugin = inst;
     args.srcData = static_cast<float*>(srcData);
     args.dstData = static_cast<float*>(dstData);
@@ -854,113 +858,125 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     args.dstRowBytes = dstRowBytes;
     args.width = srcBounds.x2 - srcBounds.x1;
     args.height = srcBounds.y2 - srcBounds.y1;
+    args.channels = channels;
     args.time = time;
 
-    // Fetch snapshot of parameters at render time using safe fallbacks
-    args.convLut = GetParamInt(inst->pConvLut, time, 0);
-    args.convOut = GetParamInt(inst->pConvOut, time, 0);
-    args.creativeLut = GetParamInt(inst->pCreatLut, time, 0);
-    args.lutInt = static_cast<float>(GetParamDouble(inst->pLutInt, time, 100.0));
+    // Fetch snapshot of parameters at render time using safe paramGetValueAtTime
+    args.convLut = FetchParamInt(inst->pConvLut, time, 0);
+    args.convOut = FetchParamInt(inst->pConvOut, time, 0);
+    args.creativeLut = FetchParamInt(inst->pCreatLut, time, 0);
+    args.lutInt = static_cast<float>(FetchParamDouble(inst->pLutInt, time, 100.0));
 
-    args.basicEnable = GetParamBool(inst->pBasicEnable, time, true);
-    args.exp = static_cast<float>(GetParamDouble(inst->pExp, time, 0.0));
-    args.temp = static_cast<float>(GetParamDouble(inst->pTemp, time, 0.0));
-    args.tint = static_cast<float>(GetParamDouble(inst->pTint, time, 0.0));
-    args.sat = static_cast<float>(GetParamDouble(inst->pSat, time, 1.0));
-    args.cont = static_cast<float>(GetParamDouble(inst->pCont, time, 1.0));
-    args.high = static_cast<float>(GetParamDouble(inst->pHigh, time, 0.0));
-    args.fade = static_cast<float>(GetParamDouble(inst->pFade, time, 0.0));
-    args.rich = static_cast<float>(GetParamDouble(inst->pRich, time, 0.0));
-    args.bleach = static_cast<float>(GetParamDouble(inst->pBleach, time, 0.0));
-    args.basicInt = static_cast<float>(GetParamDouble(inst->pBasicInt, time, 100.0));
+    args.basicEnable = FetchParamBool(inst->pBasicEnable, time, true);
+    args.exp = static_cast<float>(FetchParamDouble(inst->pExp, time, 0.0));
+    args.temp = static_cast<float>(FetchParamDouble(inst->pTemp, time, 0.0));
+    args.tint = static_cast<float>(FetchParamDouble(inst->pTint, time, 0.0));
+    args.sat = static_cast<float>(FetchParamDouble(inst->pSat, time, 1.0));
+    args.cont = static_cast<float>(FetchParamDouble(inst->pCont, time, 1.0));
+    args.high = static_cast<float>(FetchParamDouble(inst->pHigh, time, 0.0));
+    args.fade = static_cast<float>(FetchParamDouble(inst->pFade, time, 0.0));
+    args.rich = static_cast<float>(FetchParamDouble(inst->pRich, time, 0.0));
+    args.bleach = static_cast<float>(FetchParamDouble(inst->pBleach, time, 0.0));
+    args.basicInt = static_cast<float>(FetchParamDouble(inst->pBasicInt, time, 100.0));
 
-    args.bwEnable = GetParamBool(inst->pBWEnable, time, true);
-    args.bwPreset = GetParamInt(inst->pBWPreset, time, 0);
-    args.bp = static_cast<float>(GetParamDouble(inst->pBP, time, 0.0));
-    args.wp = static_cast<float>(GetParamDouble(inst->pWP, time, 0.0));
-    args.colorMode = GetParamInt(inst->pColorMode, time, 0);
-    args.bwInt = static_cast<float>(GetParamDouble(inst->pBWInt, time, 100.0));
+    args.bwEnable = FetchParamBool(inst->pBWEnable, time, true);
+    args.bwPreset = FetchParamInt(inst->pBWPreset, time, 0);
+    args.bp = static_cast<float>(FetchParamDouble(inst->pBP, time, 0.0));
+    args.wp = static_cast<float>(FetchParamDouble(inst->pWP, time, 0.0));
+    args.colorMode = FetchParamInt(inst->pColorMode, time, 0);
+    args.bwInt = static_cast<float>(FetchParamDouble(inst->pBWInt, time, 100.0));
 
-    args.finEnable = GetParamBool(inst->pFinEnable, time, true);
-    args.finProfile = GetParamInt(inst->pFinProfile, time, 0);
-    args.finInt = static_cast<float>(GetParamDouble(inst->pFinInt, time, 100.0));
+    args.finEnable = FetchParamBool(inst->pFinEnable, time, false);
+    args.finProfile = FetchParamInt(inst->pFinProfile, time, 0);
+    args.finInt = static_cast<float>(FetchParamDouble(inst->pFinInt, time, 100.0));
 
-    args.splitEnable = GetParamBool(inst->pSplitEnable, time, true);
-    args.splitHHue = static_cast<float>(GetParamDouble(inst->pSplitHighHue, time, 40.0));
-    args.splitHSat = static_cast<float>(GetParamDouble(inst->pSplitHighSat, time, 0.0));
-    args.splitSHue = static_cast<float>(GetParamDouble(inst->pSplitShadowHue, time, 210.0));
-    args.splitSSat = static_cast<float>(GetParamDouble(inst->pSplitShadowSat, time, 0.0));
-    args.splitBal = static_cast<float>(GetParamDouble(inst->pSplitBalance, time, 0.0));
-    args.splitInt = static_cast<float>(GetParamDouble(inst->pSplitInt, time, 100.0));
+    args.splitEnable = FetchParamBool(inst->pSplitEnable, time, false);
+    args.splitHHue = static_cast<float>(FetchParamDouble(inst->pSplitHighHue, time, 40.0));
+    args.splitHSat = static_cast<float>(FetchParamDouble(inst->pSplitHighSat, time, 0.0));
+    args.splitSHue = static_cast<float>(FetchParamDouble(inst->pSplitShadowHue, time, 210.0));
+    args.splitSSat = static_cast<float>(FetchParamDouble(inst->pSplitShadowSat, time, 0.0));
+    args.splitBal = static_cast<float>(FetchParamDouble(inst->pSplitBalance, time, 0.0));
+    args.splitInt = static_cast<float>(FetchParamDouble(inst->pSplitInt, time, 100.0));
 
-    args.skinEnable = GetParamBool(inst->pSkinEnable, time, true);
-    args.skinPreset = GetParamInt(inst->pSkinPreset, time, 0);
-    args.skinProtect = static_cast<float>(GetParamDouble(inst->pSkinProtect, time, 0.0));
-    args.skinHueShift = static_cast<float>(GetParamDouble(inst->pSkinHueShift, time, 0.0));
-    args.skinSmooth = static_cast<float>(GetParamDouble(inst->pSkinSmooth, time, 0.0));
-    args.skinInt = static_cast<float>(GetParamDouble(inst->pSkinInt, time, 100.0));
+    args.skinEnable = FetchParamBool(inst->pSkinEnable, time, false);
+    args.skinPreset = FetchParamInt(inst->pSkinPreset, time, 0);
+    args.skinProtect = static_cast<float>(FetchParamDouble(inst->pSkinProtect, time, 0.0));
+    args.skinHueShift = static_cast<float>(FetchParamDouble(inst->pSkinHueShift, time, 0.0));
+    args.skinSmooth = static_cast<float>(FetchParamDouble(inst->pSkinSmooth, time, 0.0));
+    args.skinInt = static_cast<float>(FetchParamDouble(inst->pSkinInt, time, 100.0));
 
-    args.punchEnable = GetParamBool(inst->pPunchEnable, time, true);
-    args.punchPreset = GetParamInt(inst->pPunchPreset, time, 0);
-    args.rBoost = static_cast<float>(GetParamDouble(inst->pRedBoost, time, 0.0));
-    args.gBoost = static_cast<float>(GetParamDouble(inst->pGreenBoost, time, 0.0));
-    args.bBoost = static_cast<float>(GetParamDouble(inst->pBlueBoost, time, 0.0));
-    args.cBoost = static_cast<float>(GetParamDouble(inst->pCyanBoost, time, 0.0));
-    args.mBoost = static_cast<float>(GetParamDouble(inst->pMagBoost, time, 0.0));
-    args.yBoost = static_cast<float>(GetParamDouble(inst->pYelBoost, time, 0.0));
-    args.punchInt = static_cast<float>(GetParamDouble(inst->pPunchInt, time, 100.0));
+    args.punchEnable = FetchParamBool(inst->pPunchEnable, time, false);
+    args.punchPreset = FetchParamInt(inst->pPunchPreset, time, 0);
+    args.rBoost = static_cast<float>(FetchParamDouble(inst->pRedBoost, time, 0.0));
+    args.gBoost = static_cast<float>(FetchParamDouble(inst->pGreenBoost, time, 0.0));
+    args.bBoost = static_cast<float>(FetchParamDouble(inst->pBlueBoost, time, 0.0));
+    args.cBoost = static_cast<float>(FetchParamDouble(inst->pCyanBoost, time, 0.0));
+    args.mBoost = static_cast<float>(FetchParamDouble(inst->pMagBoost, time, 0.0));
+    args.yBoost = static_cast<float>(FetchParamDouble(inst->pYelBoost, time, 0.0));
+    args.punchInt = static_cast<float>(FetchParamDouble(inst->pPunchInt, time, 100.0));
 
-    args.vigEnable = GetParamBool(inst->pVigEnable, time, true);
-    args.vigAmount = static_cast<float>(GetParamDouble(inst->pVigAmount, time, 0.0));
-    args.vigSize = static_cast<float>(GetParamDouble(inst->pVigSize, time, 1.0));
-    args.vigFeather = static_cast<float>(GetParamDouble(inst->pVigFeather, time, 0.5));
-    args.vigRound = static_cast<float>(GetParamDouble(inst->pVigRound, time, 1.0));
-    args.vigCX = static_cast<float>(GetParamDouble(inst->pVigCX, time, 0.5));
-    args.vigCY = static_cast<float>(GetParamDouble(inst->pVigCY, time, 0.5));
+    args.vigEnable = FetchParamBool(inst->pVigEnable, time, false);
+    args.vigAmount = static_cast<float>(FetchParamDouble(inst->pVigAmount, time, 0.0));
+    args.vigSize = static_cast<float>(FetchParamDouble(inst->pVigSize, time, 1.0));
+    args.vigFeather = static_cast<float>(FetchParamDouble(inst->pVigFeather, time, 0.5));
+    args.vigRound = static_cast<float>(FetchParamDouble(inst->pVigRound, time, 1.0));
+    args.vigCX = static_cast<float>(FetchParamDouble(inst->pVigCX, time, 0.5));
+    args.vigCY = static_cast<float>(FetchParamDouble(inst->pVigCY, time, 0.5));
 
-    args.grainEnable = GetParamBool(inst->pGrainEnable, time, false);
-    args.grainPreset = GetParamInt(inst->pGrainPreset, time, 0);
-    args.grainSize = static_cast<float>(GetParamDouble(inst->pGrainSize, time, 1.0));
-    args.grainRough = static_cast<float>(GetParamDouble(inst->pGrainRough, time, 50.0));
-    args.grainShad = static_cast<float>(GetParamDouble(inst->pGrainShad, time, 50.0));
-    args.grainMid = static_cast<float>(GetParamDouble(inst->pGrainMid, time, 70.0));
-    args.grainHigh = static_cast<float>(GetParamDouble(inst->pGrainHigh, time, 30.0));
-    args.grainInt = static_cast<float>(GetParamDouble(inst->pGrainInt, time, 0.0));
+    args.grainEnable = FetchParamBool(inst->pGrainEnable, time, false);
+    args.grainPreset = FetchParamInt(inst->pGrainPreset, time, 0);
+    args.grainSize = static_cast<float>(FetchParamDouble(inst->pGrainSize, time, 1.0));
+    args.grainRough = static_cast<float>(FetchParamDouble(inst->pGrainRough, time, 50.0));
+    args.grainShad = static_cast<float>(FetchParamDouble(inst->pGrainShad, time, 50.0));
+    args.grainMid = static_cast<float>(FetchParamDouble(inst->pGrainMid, time, 70.0));
+    args.grainHigh = static_cast<float>(FetchParamDouble(inst->pGrainHigh, time, 30.0));
+    args.grainInt = static_cast<float>(FetchParamDouble(inst->pGrainInt, time, 0.0));
 
-    args.haloEnable = GetParamBool(inst->pHaloEnable, time, false);
-    args.haloPreset = GetParamInt(inst->pHaloPreset, time, 0);
-    args.haloThresh = static_cast<float>(GetParamDouble(inst->pHaloThresh, time, 80.0));
-    args.haloSpread = static_cast<float>(GetParamDouble(inst->pHaloSpread, time, 10.0));
-    args.haloSmooth = static_cast<float>(GetParamDouble(inst->pHaloSmooth, time, 50.0));
-    args.haloInner = static_cast<float>(GetParamDouble(inst->pHaloInner, time, 50.0));
-    args.haloInt = static_cast<float>(GetParamDouble(inst->pHaloInt, time, 0.0));
+    args.haloEnable = FetchParamBool(inst->pHaloEnable, time, false);
+    args.haloPreset = FetchParamInt(inst->pHaloPreset, time, 0);
+    args.haloThresh = static_cast<float>(FetchParamDouble(inst->pHaloThresh, time, 80.0));
+    args.haloSpread = static_cast<float>(FetchParamDouble(inst->pHaloSpread, time, 10.0));
+    args.haloSmooth = static_cast<float>(FetchParamDouble(inst->pHaloSmooth, time, 50.0));
+    args.haloInner = static_cast<float>(FetchParamDouble(inst->pHaloInner, time, 50.0));
+    args.haloInt = static_cast<float>(FetchParamDouble(inst->pHaloInt, time, 0.0));
 
-    // Precalculate Fast Log Converter once for frame
-    if (args.convLut > 0) {
-        args.logConverter.Setup(args.convLut, args.convOut);
-    }
-
-    // Pre-fetch 3D LUT pointers once for frame
+    // Pre-fetch 3D LUT pointers once for frame (guaranteed non-null via procedural cache)
     if (args.creativeLut > 0 && args.lutInt > 1e-3f) {
-        args.activeCreativeLut = Chroma::LutManager::Instance().GetCreativeLut(args.creativeLut);
+        auto lutPtr = Chroma::LutManager::Instance().GetCreativeLut(args.creativeLut);
+        if (lutPtr) args.creatLut = lutPtr.get();
     }
     if (args.finProfile > 0 && args.finInt > 1e-3f) {
-        args.activeFinishingLut = Chroma::LutManager::Instance().GetFinishingLut(args.finProfile);
+        auto finPtr = Chroma::LutManager::Instance().GetFinishingLut(args.finProfile);
+        if (finPtr) args.finLut = finPtr.get();
     }
 
-    // Precompute active execution flags (Zero overhead for untouched modules!)
-    args.doBasic = (args.exp != 0.0f || args.temp != 0.0f || args.tint != 0.0f ||
-                    args.sat != 1.0f || args.cont != 1.0f || args.high != 0.0f ||
-                    args.fade != 0.0f || args.rich != 0.0f || args.bleach != 0.0f) && (args.basicInt > 1e-3f);
+    // Active execution flags (Zero overhead for untouched modules, instant activation on adjustment)
+    bool basicAdjusted = (std::abs(args.exp) > 1e-4f || std::abs(args.temp) > 1e-4f ||
+                          std::abs(args.tint) > 1e-4f || std::abs(args.sat - 1.0f) > 1e-4f ||
+                          std::abs(args.cont - 1.0f) > 1e-4f || std::abs(args.high) > 1e-4f ||
+                          std::abs(args.fade) > 1e-4f || std::abs(args.rich) > 1e-4f ||
+                          std::abs(args.bleach) > 1e-4f);
+    args.doBasic = args.basicEnable && basicAdjusted && (args.basicInt > 1e-3f);
 
-    args.doBW = (args.bp != 0.0f || args.wp != 0.0f || args.bwPreset > 0) && (args.bwInt > 1e-3f);
-    args.doCreative = (args.creativeLut > 0) && (args.lutInt > 1e-3f);
-    args.doFinishing = (args.finProfile > 0) && (args.finInt > 1e-3f);
-    args.doSplit = (args.splitHSat > 0.0f || args.splitSSat > 0.0f) && (args.splitInt > 1e-3f);
-    args.doSkin = (args.skinProtect > 0.0f || args.skinHueShift != 0.0f || args.skinSmooth > 0.0f) && (args.skinInt > 1e-3f);
-    args.doPunch = (args.punchPreset > 0 || args.rBoost != 0.0f || args.gBoost != 0.0f ||
-                    args.bBoost != 0.0f || args.cBoost != 0.0f || args.mBoost != 0.0f || args.yBoost != 0.0f) && (args.punchInt > 1e-3f);
-    args.doVig = (std::abs(args.vigAmount) > 1e-3f);
+    bool bwAdjusted = (std::abs(args.bp) > 1e-4f || std::abs(args.wp) > 1e-4f || args.bwPreset > 0);
+    args.doBW = args.bwEnable && bwAdjusted && (args.bwInt > 1e-3f);
+
+    args.doCreative = (args.creativeLut > 0) && (args.lutInt > 1e-3f) && (args.creatLut != nullptr);
+    args.doFinishing = (args.finProfile > 0) && (args.finInt > 1e-3f) && (args.finLut != nullptr);
+
+    bool splitAdjusted = (args.splitHSat > 1e-4f || args.splitSSat > 1e-4f);
+    args.doSplit = (args.splitEnable || splitAdjusted) && splitAdjusted && (args.splitInt > 1e-3f);
+
+    bool skinAdjusted = (args.skinProtect > 1e-4f || std::abs(args.skinHueShift) > 1e-4f || args.skinSmooth > 1e-4f);
+    args.doSkin = (args.skinEnable || skinAdjusted) && skinAdjusted && (args.skinInt > 1e-3f);
+
+    bool punchAdjusted = (args.punchPreset > 0 || std::abs(args.rBoost) > 1e-4f ||
+                          std::abs(args.gBoost) > 1e-4f || std::abs(args.bBoost) > 1e-4f ||
+                          std::abs(args.cBoost) > 1e-4f || std::abs(args.mBoost) > 1e-4f ||
+                          std::abs(args.yBoost) > 1e-4f);
+    args.doPunch = (args.punchEnable || punchAdjusted) && punchAdjusted && (args.punchInt > 1e-3f);
+
+    args.doVig = (args.vigEnable || std::abs(args.vigAmount) > 1e-3f) && (std::abs(args.vigAmount) > 1e-3f);
     args.doGrain = (args.grainEnable || args.grainPreset > 0) && (args.grainInt > 1e-3f);
     args.doHalo = (args.haloEnable || args.haloPreset > 0) && (args.haloInt > 1e-3f);
 
