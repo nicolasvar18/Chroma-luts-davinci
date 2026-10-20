@@ -5,10 +5,10 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
 [![DaVinci Resolve](https://img.shields.io/badge/DaVinci%20Resolve-17%20%7C%2018%20%7C%2019%20Studio-orange)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
 
-> ### 📥 [Descargar Instalador Directo (GitHub Releases)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
-> * **Windows**: [`ChromaPro_Windows_Setup.exe`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest) (Doble clic e instalar)
-> * **macOS**: [`ChromaPro_macOS.zip`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
-> * **Linux**: [`ChromaPro_Linux.tar.gz`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
+> ### 📥 [Descargar Instaladores Oficiales (GitHub Releases v1.0.0)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/tag/v1.0.0)
+> * **Windows**: [`ChromaPro_Windows_Setup.exe`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/download/v1.0.0/ChromaPro_Windows_Setup.exe) (Instalador ejecutable de doble clic)
+> * **macOS**: [`ChromaPro_macOS.zip`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/download/v1.0.0/ChromaPro_macOS.zip) (Universal 2: Apple Silicon M1/M2/M3/M4 + Intel)
+> * **Linux**: [`ChromaPro_Linux.tar.gz`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/download/v1.0.0/ChromaPro_Linux.tar.gz)
 
 **Chroma Pro** es un plugin profesional todo-en-uno para **DaVinci Resolve** diseñado para transformar material grabado en perfiles planos **LOG o RAW** (con soporte de máxima precisión para **Apple Log de iPhone 15/16 Pro**) a espacio de color estándar **Rec.709**, integrando además 65 LUTs creativas, 13 perfiles de acabado (*finishing*), grano fílmico analógico, halación óptica y controles avanzados de corrección de color en un único panel/nodo.
 
@@ -127,24 +127,32 @@ El plugin recrea la arquitectura exacta del panel inspector de ToneLab Chroma en
 
 ## 💻 Instalación y Uso
 
-### Método 1: Instalación Rápida en 1 Clic (Recomendado)
+### Método 1: Instalación con los Ejecutables de Releases (Recomendado)
 
-#### En Windows:
-1. Haz doble clic en el archivo `installers/install_windows.bat`.
-2. El script detectará la carpeta de DaVinci Resolve e instalará automáticamente:
-   * La biblioteca completa de LUTs en `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\LUT\ChromaPro\`.
-   * El plugin DCTL con aceleración por GPU (`Chroma_Pro.dctl`).
-   * El bundle OpenFX en `C:\Program Files\Common Files\OFX\Plugins\`.
+Descarga el paquete para tu sistema operativo desde [GitHub Releases v1.0.0](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/tag/v1.0.0):
 
-#### En macOS:
-1. Abre la Terminal y ejecuta:
-   ```bash
-   bash installers/install_mac.sh
-   ```
-2. Instalará las LUTs y el DCTL acelerado por **Apple Metal** en `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/`.
+#### 🪟 En Windows:
+1. Descarga [`ChromaPro_Windows_Setup.exe`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/download/v1.0.0/ChromaPro_Windows_Setup.exe).
+2. Haz doble clic en el instalador y presiona **"Instalar Chroma Pro Suite"**.
+3. El instalador detecta automáticamente DaVinci Resolve e instala:
+   * El plugin OpenFX en `C:\Program Files\Common Files\OFX\Plugins\ChromaPro.ofx.bundle`.
+   * El plugin DCTL con aceleración GPU CUDA en la carpeta DCTL de Resolve.
+   * La colección completa de 108 LUTs en la carpeta LUT de Resolve.
 
-#### En Linux:
-1. Abre la Terminal y ejecuta:
+####  En macOS (Apple Silicon M1/M2/M3/M4 e Intel):
+1. Descarga y descomprime [`ChromaPro_macOS.zip`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/download/v1.0.0/ChromaPro_macOS.zip).
+2. **Importante (Desbloqueo de Gatekeeper / Cuarentena de macOS):**
+   Al ser una descarga web, macOS puede mostrar el aviso *"La aplicación está dañada y debería trasladarse al basurero"*. Para quitar la cuarentena de Apple en 1 segundo:
+   * Abre la **Terminal** de Mac.
+   * Escribe `xattr -cr ` (con un espacio al final) y **arrastra la carpeta descomprimida `ChromaPro_macOS` a la Terminal**.
+   * Presiona **Enter**.
+   *(O ejecuta directamente: `xattr -cr ~/Downloads/ChromaPro_macOS`)*.
+3. Haz doble clic en `ChromaPro_Installer_macOS.command`.
+4. Se instalará el plugin OpenFX Universal 2 compilado para Mac en `/Library/OFX/Plugins/ChromaPro.ofx.bundle`, además de las LUTs y el DCTL con soporte nativo de **Apple Metal**.
+
+#### 🐧 En Linux:
+1. Descarga y extrae [`ChromaPro_Linux.tar.gz`](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/download/v1.0.0/ChromaPro_Linux.tar.gz).
+2. Abre la carpeta en la Terminal y ejecuta:
    ```bash
    bash installers/install_linux.sh
    ```

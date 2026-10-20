@@ -11,6 +11,7 @@ endif()
 
 include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/ofx
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
@@ -32,6 +33,7 @@ set_target_properties(ChromaPro PROPERTIES
     PREFIX ""
     SUFFIX ".ofx"
     OUTPUT_NAME "ChromaPro"
+    WINDOWS_EXPORT_ALL_SYMBOLS ON
 )
 
 # Cross-platform compiler optimizations

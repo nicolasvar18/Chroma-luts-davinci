@@ -51,7 +51,7 @@ jobs:
 
       - name: Compile Standalone Installer Executable
         run: |
-          pyinstaller --noconfirm --onefile --windowed --add-data "dist/DaVinci_Resolve_Pack;dist/DaVinci_Resolve_Pack" --name "ChromaPro_Windows_Setup" installer_app.py
+          pyinstaller --noconfirm --onefile --windowed --add-data "dist/DaVinci_Resolve_Pack;dist/DaVinci_Resolve_Pack" --add-data "dist/ChromaPro.ofx.bundle;dist/ChromaPro.ofx.bundle" --name "ChromaPro_Windows_Setup" installer_app.py
 
       - name: Upload Windows Executable Artifact
         uses: actions/upload-artifact@v4

@@ -232,11 +232,18 @@ static OfxStatus ActionDescribe(OfxImageEffectHandle effect) {
     gPropSuite->propSetString(effectProps, kOfxImageEffectPluginPropGrouping, 0, "Color");
     gPropSuite->propSetString(effectProps, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
     gPropSuite->propSetString(effectProps, kOfxImageEffectPropSupportedContexts, 1, kOfxImageEffectContextGeneral);
+    gPropSuite->propSetInt(effectProps, kOfxImageEffectPluginPropSingleInstance, 0, 0);
 
     return kOfxStatOK;
 }
 
 static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropertySetHandle inArgs) {
+    OfxPropertySetHandle effectProps;
+    gEffectSuite->getPropertySet(effect, &effectProps);
+    gPropSuite->propSetInt(effectProps, kOfxImageEffectPropSupportsTiles, 0, 1);
+    gPropSuite->propSetInt(effectProps, kOfxImageEffectPropSupportsMultiResolution, 0, 1);
+    gPropSuite->propSetInt(effectProps, kOfxImageEffectPropSupportsMultipleClipDepths, 0, 0);
+
     OfxPropertySetHandle clipProps;
     gEffectSuite->clipDefine(effect, kOfxImageEffectSimpleSourceClipName, &clipProps);
     gPropSuite->propSetString(clipProps, kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
@@ -248,10 +255,11 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     gPropSuite->propSetString(clipProps, kOfxImageEffectPropSupportedComponents, 1, kOfxImageComponentRGB);
     gPropSuite->propSetString(clipProps, kOfxImageEffectPropPixelDepths, 0, kOfxBitDepthFloat);
 
-    OfxParamSetHandle paramSet;
-    gEffectSuite->getPropertySet(effect, &clipProps);
-    // In OFX, paramSet is the effect handle itself
-    paramSet = (OfxParamSetHandle)effect;
+    OfxParamSetHandle paramSet = nullptr;
+    gEffectSuite->getParamSet(effect, &paramSet);
+    if (!paramSet) {
+        paramSet = (OfxParamSetHandle)effect;
+    }
 
     OfxPropertySetHandle pProps;
 
@@ -597,7 +605,10 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
 static OfxStatus ActionCreateInstance(OfxImageEffectHandle effect) {
     PluginInstance *inst = new PluginInstance();
     inst->handle = effect;
-    inst->paramSet = (OfxParamSetHandle)effect;
+    gEffectSuite->getParamSet(effect, &inst->paramSet);
+    if (!inst->paramSet) {
+        inst->paramSet = (OfxParamSetHandle)effect;
+    }
 
     gEffectSuite->clipGetHandle(effect, kOfxImageEffectSimpleSourceClipName, &inst->srcClip, nullptr);
     gEffectSuite->clipGetHandle(effect, kOfxImageEffectOutputClipName, &inst->dstClip, nullptr);
@@ -904,7 +915,11 @@ static OfxStatus PluginMainEntry(
     OfxPropertySetHandle inArgs,
     OfxPropertySetHandle outArgs
 ) {
-    if (std::strcmp(action, kOfxActionDescribe) == 0) {
+    if (std::strcmp(action, kOfxActionLoad) == 0) {
+        return kOfxStatOK;
+    } else if (std::strcmp(action, kOfxActionUnload) == 0) {
+        return kOfxStatOK;
+    } else if (std::strcmp(action, kOfxActionDescribe) == 0) {
         return ActionDescribe((OfxImageEffectHandle)handle);
     } else if (std::strcmp(action, kOfxImageEffectActionDescribeInContext) == 0) {
         return ActionDescribeInContext((OfxImageEffectHandle)handle, inArgs);
@@ -916,6 +931,10 @@ static OfxStatus PluginMainEntry(
         return ActionInstanceChanged((OfxImageEffectHandle)handle, inArgs);
     } else if (std::strcmp(action, kOfxImageEffectActionRender) == 0) {
         return ActionRender((OfxImageEffectHandle)handle, inArgs);
+    } else if (std::strcmp(action, kOfxActionPurgeCaches) == 0) {
+        return kOfxStatOK;
+    } else if (std::strcmp(action, kOfxActionSyncPrivateData) == 0) {
+        return kOfxStatOK;
     }
     return kOfxStatReplyDefault;
 }
@@ -941,6 +960,22 @@ static OfxPlugin s_plugin = {
     PluginMainEntry
 };
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+OfxExport OfxStatus OfxSetHost(const OfxHost *host) {
+    gHost = const_cast<OfxHost*>(host);
+    if (gHost) {
+        gPropSuite = (OfxPropertySuiteV1*)gHost->fetchSuite(gHost->host, kOfxPropertySuite, 1);
+        gParamSuite = (OfxParameterSuiteV1*)gHost->fetchSuite(gHost->host, kOfxParameterSuite, 1);
+        gEffectSuite = (OfxImageEffectSuiteV1*)gHost->fetchSuite(gHost->host, kOfxImageEffectSuite, 1);
+        gThreadSuite = (OfxMultiThreadSuiteV1*)gHost->fetchSuite(gHost->host, kOfxMultiThreadSuite, 1);
+        gMemorySuite = (OfxMemorySuiteV1*)gHost->fetchSuite(gHost->host, kOfxMemorySuite, 1);
+    }
+    return kOfxStatOK;
+}
+
 OfxExport int OfxGetNumberOfPlugins(void) {
     return 1;
 }
@@ -949,3 +984,7 @@ OfxExport OfxPlugin *OfxGetPlugin(int nth) {
     if (nth == 0) return &s_plugin;
     return nullptr;
 }
+
+#ifdef __cplusplus
+}
+#endif
