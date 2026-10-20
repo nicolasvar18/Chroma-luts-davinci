@@ -76,7 +76,7 @@ jobs:
           python3 tools/generate_all_luts.py
           python3 tools/package_bundle.py
 
-      - name: Compile Native macOS OpenFX Plugin (Universal 2: Apple Silicon + Intel)
+      - name: "Compile Native macOS OpenFX Plugin (Universal 2: Apple Silicon + Intel)"
         run: |
           mkdir -p build && cd build
           cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" ..
@@ -181,7 +181,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.vars.outputs.tag }}
-          name: Chroma Pro ${{ steps.vars.outputs.tag }}
+          name: "Chroma Pro ${{ steps.vars.outputs.tag }}"
           draft: false
           prerelease: false
           generate_release_notes: true
