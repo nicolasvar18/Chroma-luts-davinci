@@ -248,12 +248,12 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     gEffectSuite->clipDefine(effect, kOfxImageEffectSimpleSourceClipName, &clipProps);
     gPropSuite->propSetString(clipProps, kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
     gPropSuite->propSetString(clipProps, kOfxImageEffectPropSupportedComponents, 1, kOfxImageComponentRGB);
-    gPropSuite->propSetString(clipProps, kOfxImageEffectPropPixelDepths, 0, kOfxBitDepthFloat);
+    gPropSuite->propSetString(clipProps, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);
 
     gEffectSuite->clipDefine(effect, kOfxImageEffectOutputClipName, &clipProps);
     gPropSuite->propSetString(clipProps, kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
     gPropSuite->propSetString(clipProps, kOfxImageEffectPropSupportedComponents, 1, kOfxImageComponentRGB);
-    gPropSuite->propSetString(clipProps, kOfxImageEffectPropPixelDepths, 0, kOfxBitDepthFloat);
+    gPropSuite->propSetString(clipProps, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);
 
     OfxParamSetHandle paramSet = nullptr;
     gEffectSuite->getParamSet(effect, &paramSet);
