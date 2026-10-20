@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 #include <memory>
+#include <mutex>
+#include <unordered_map>
 
 namespace Chroma {
 
@@ -34,9 +36,6 @@ private:
         return r + g * m_size + b * m_size * m_size;
     }
 };
-
-#include <mutex>
-#include <unordered_map>
 
 class LutManager {
 public:
