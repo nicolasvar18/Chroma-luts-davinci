@@ -255,18 +255,287 @@ LutManager::LutManager() {
 }
 
 void LutManager::Initialize(const std::string& resourcesDir) {
+    std::lock_guard<std::mutex> lock(m_lutMutex);
     m_baseDir = resourcesDir;
 }
 
-std::shared_ptr<Lut3D> LutManager::GetCreativeLut(int packIndex, int lutIndex) {
+std::string LutManager::FindLutPath(const std::string& relPath) const {
+    std::vector<std::string> searchBases;
+    if (!m_baseDir.empty()) {
+        searchBases.push_back(m_baseDir);
+    }
+    searchBases.push_back("./Resources/LUTs");
+    searchBases.push_back("../Resources/LUTs");
+    searchBases.push_back("../../Resources/LUTs");
+
+#if defined(__APPLE__)
+    const char *home = getenv("HOME");
+    if (home) {
+        searchBases.push_back(std::string(home) + "/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/ChromaPro");
+        searchBases.push_back(std::string(home) + "/Library/OFX/Plugins/ChromaPro.ofx.bundle/Contents/Resources/LUTs");
+    }
+    searchBases.push_back("/Library/Application Support/Blackmagic Design/DaVinci Resolve/LUT/ChromaPro");
+    searchBases.push_back("/Library/OFX/Plugins/ChromaPro.ofx.bundle/Contents/Resources/LUTs");
+#elif defined(_WIN32)
+    const char *appdata = getenv("APPDATA");
+    if (appdata) {
+        searchBases.push_back(std::string(appdata) + "/Blackmagic Design/DaVinci Resolve/Support/LUT/ChromaPro");
+    }
+    searchBases.push_back("C:/ProgramData/Blackmagic Design/DaVinci Resolve/Support/LUT/ChromaPro");
+    searchBases.push_back("C:/Program Files/Common Files/OFX/Plugins/ChromaPro.ofx.bundle/Contents/Resources/LUTs");
+#else
+    const char *home = getenv("HOME");
+    if (home) {
+        searchBases.push_back(std::string(home) + "/.local/share/DaVinciResolve/LUT/ChromaPro");
+    }
+    searchBases.push_back("/opt/resolve/OFX/Plugins/ChromaPro.ofx.bundle/Contents/Resources/LUTs");
+#endif
+
+    for (const auto& base : searchBases) {
+        std::string candidate = base + "/" + relPath;
+        std::ifstream test(candidate);
+        if (test.good()) {
+            return candidate;
+        }
+    }
+    return "";
+}
+
+std::shared_ptr<Lut3D> LutManager::GetCreativeLut(int lutIndex) {
     if (lutIndex <= 0) return nullptr;
-    // Map index to pre-allocated or loaded LUT
+
+    std::lock_guard<std::mutex> lock(m_lutMutex);
+    auto it = m_creativeCache.find(lutIndex);
+    if (it != m_creativeCache.end()) {
+        return it->second;
+    }
+
+    std::string relPath;
+    char buf[128];
+    if (lutIndex >= 1 && lutIndex <= 12) {
+        snprintf(buf, sizeof(buf), "Creative/Commercial/Commercial_%02d.cube", lutIndex);
+        relPath = buf;
+    } else if (lutIndex >= 13 && lutIndex <= 17) {
+        snprintf(buf, sizeof(buf), "Creative/Ethereal_Green/Ethereal_Green_%02d.cube", lutIndex - 12);
+        relPath = buf;
+    } else if (lutIndex >= 18 && lutIndex <= 27) {
+        snprintf(buf, sizeof(buf), "Creative/Cinema_Warm/Cinema_Warm_%02d.cube", lutIndex - 17);
+        relPath = buf;
+    } else if (lutIndex >= 28 && lutIndex <= 37) {
+        snprintf(buf, sizeof(buf), "Creative/Cinema_Blue/Cinema_Blue_%02d.cube", lutIndex - 27);
+        relPath = buf;
+    } else if (lutIndex >= 38 && lutIndex <= 50) {
+        snprintf(buf, sizeof(buf), "Creative/Terra_Tones/Terra_Tones_%02d.cube", lutIndex - 37);
+        relPath = buf;
+    } else if (lutIndex >= 51 && lutIndex <= 65) {
+        snprintf(buf, sizeof(buf), "Creative/Signature/Signature_%02d.cube", lutIndex - 50);
+        relPath = buf;
+    }
+
+    std::string fullPath = FindLutPath(relPath);
+    if (!fullPath.empty()) {
+        auto lut = std::make_shared<Lut3D>();
+        if (lut->LoadFromCubeFile(fullPath)) {
+            m_creativeCache[lutIndex] = lut;
+            return lut;
+        }
+    }
+
+    // Cache nullptr so we don't repeat failed disk lookups
+    m_creativeCache[lutIndex] = nullptr;
     return nullptr;
+}
+
+std::shared_ptr<Lut3D> LutManager::GetCreativeLut(int packIndex, int lutIndex) {
+    return GetCreativeLut(lutIndex);
 }
 
 std::shared_ptr<Lut3D> LutManager::GetFinishingLut(int profileIndex) {
     if (profileIndex <= 0) return nullptr;
+
+    std::lock_guard<std::mutex> lock(m_lutMutex);
+    auto it = m_finishingCache.find(profileIndex);
+    if (it != m_finishingCache.end()) {
+        return it->second;
+    }
+
+    const char* finFiles[] = {
+        "",
+        "Finishing/01_Hollywood_Glow.cube",
+        "Finishing/02_Gold_Mist.cube",
+        "Finishing/03_Deep_Teal_Orange.cube",
+        "Finishing/04_Vintage_Print_Kodak2383.cube",
+        "Finishing/05_Pastel_Dream.cube",
+        "Finishing/06_Fuji_Film_Stock_3510.cube",
+        "Finishing/07_Silverscreen_Mono.cube",
+        "Finishing/08_High_Fashion_Editorial.cube",
+        "Finishing/09_Nordic_Cold_Grade.cube",
+        "Finishing/10_Desert_Sun_Warmth.cube",
+        "Finishing/11_Moody_Shadow_Balance.cube",
+        "Finishing/12_Clean_Commercial_Pop.cube",
+        "Finishing/13_Cinematic_Soft_Rolloff.cube"
+    };
+
+    if (profileIndex >= 1 && profileIndex <= 13) {
+        std::string fullPath = FindLutPath(finFiles[profileIndex]);
+        if (!fullPath.empty()) {
+            auto lut = std::make_shared<Lut3D>();
+            if (lut->LoadFromCubeFile(fullPath)) {
+                m_finishingCache[profileIndex] = lut;
+                return lut;
+            }
+        }
+    }
+
+    m_finishingCache[profileIndex] = nullptr;
     return nullptr;
+}
+
+RGBColor LutManager::ProceduralCreativeGrade(const RGBColor& in, int lutIndex) const {
+    if (lutIndex <= 0) return in;
+
+    float r = in.r;
+    float g = in.g;
+    float b = in.b;
+    float luma = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+
+    // Commercial 1..12
+    if (lutIndex >= 1 && lutIndex <= 12) {
+        float variant = static_cast<float>(lutIndex - 1) / 11.0f;
+        float c = 1.08f + variant * 0.12f;
+        auto sc = [](float x, float cont) {
+            return (x <= 0.5f) ? (0.5f * std::pow(2.0f * x, cont)) : (1.0f - 0.5f * std::pow(2.0f * (1.0f - x), cont));
+        };
+        r = sc(clampf(r), c);
+        g = sc(clampf(g), c);
+        b = sc(clampf(b), c);
+        r += 0.02f * std::pow(luma, 1.2f);
+        b += 0.015f * std::pow(1.0f - luma, 2.0f);
+    }
+    // Ethereal Green 1..5
+    else if (lutIndex >= 13 && lutIndex <= 17) {
+        float variant = static_cast<float>(lutIndex - 13) / 4.0f;
+        float greenLift = (0.025f + variant * 0.025f) * std::pow(luma, 1.3f);
+        g += greenLift;
+        r += 0.015f * std::pow(1.0f - luma, 1.8f);
+        b -= 0.02f * std::pow(luma, 1.5f);
+    }
+    // Cinema Warm 1..10
+    else if (lutIndex >= 18 && lutIndex <= 27) {
+        float variant = static_cast<float>(lutIndex - 18) / 9.0f;
+        float warm = 0.035f + variant * 0.045f;
+        r += warm * std::sqrt(std::max(0.0f, luma));
+        g += warm * 0.45f * std::sqrt(std::max(0.0f, luma));
+        b -= warm * 0.85f * std::sqrt(std::max(0.0f, luma));
+    }
+    // Cinema Blue 1..10
+    else if (lutIndex >= 28 && lutIndex <= 37) {
+        float variant = static_cast<float>(lutIndex - 28) / 9.0f;
+        float cool = 0.04f + variant * 0.04f;
+        b += cool * std::pow(1.0f - luma, 1.4f);
+        r -= cool * 0.5f * std::pow(1.0f - luma, 1.4f);
+        g += cool * 0.15f * std::pow(luma, 1.8f);
+    }
+    // Terra Tones 1..13
+    else if (lutIndex >= 38 && lutIndex <= 50) {
+        float variant = static_cast<float>(lutIndex - 38) / 12.0f;
+        float terra = 0.03f + variant * 0.04f;
+        r += terra * (0.8f - luma * 0.3f);
+        g += terra * 0.25f * (0.8f - luma * 0.3f);
+        b -= terra * 0.6f * (0.8f - luma * 0.3f);
+    }
+    // Signature Creative 1..15
+    else if (lutIndex >= 51 && lutIndex <= 65) {
+        float variant = static_cast<float>(lutIndex - 51) / 14.0f;
+        float c = 1.14f + variant * 0.08f;
+        auto sc = [](float x, float cont) {
+            return (x <= 0.45f) ? (0.45f * std::pow(x / 0.45f, cont)) : (1.0f - 0.55f * std::pow((1.0f - x) / 0.55f, cont));
+        };
+        r = sc(clampf(r), c);
+        g = sc(clampf(g), c);
+        b = sc(clampf(b), c);
+        r += 0.03f * std::pow(luma, 1.6f);
+        b += 0.035f * std::pow(1.0f - luma, 2.0f);
+    }
+
+    return RGBColor(clampf(r), clampf(g), clampf(b), in.a);
+}
+
+RGBColor LutManager::ProceduralFinishingGrade(const RGBColor& in, int profileIndex) const {
+    if (profileIndex <= 0) return in;
+
+    float r = in.r;
+    float g = in.g;
+    float b = in.b;
+    float luma = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+
+    switch (profileIndex) {
+        case 1: // Hollywood Glow
+            r += 0.04f * std::pow(luma, 1.8f);
+            g += 0.02f * std::pow(luma, 1.8f);
+            break;
+        case 2: // Gold Mist
+            r += 0.045f * std::pow(luma, 1.5f);
+            g += 0.030f * std::pow(luma, 1.5f);
+            b -= 0.020f * std::pow(luma, 1.5f);
+            break;
+        case 3: // Deep Teal & Orange
+            r += 0.04f * std::pow(luma, 1.6f) - 0.03f * std::pow(1.0f - luma, 1.6f);
+            b += 0.05f * std::pow(1.0f - luma, 1.6f) - 0.04f * std::pow(luma, 1.6f);
+            break;
+        case 4: // Vintage Print Kodak 2383
+            r = std::pow(clampf(r), 1.08f) + 0.02f * std::pow(luma, 1.8f);
+            g = std::pow(clampf(g), 1.06f);
+            b = std::pow(clampf(b), 1.04f) + 0.03f * std::pow(1.0f - luma, 2.0f);
+            break;
+        case 5: // Pastel Dream
+            r = 0.06f + 0.90f * r;
+            g = 0.06f + 0.90f * g;
+            b = 0.07f + 0.88f * b;
+            break;
+        case 6: // Fuji Film Stock 3510
+            g += 0.02f * std::pow(luma, 1.4f);
+            b += 0.03f * std::pow(1.0f - luma, 1.8f);
+            break;
+        case 7: // Silverscreen Mono
+            r = g = b = luma;
+            r = std::pow(clampf(r), 1.15f);
+            g = std::pow(clampf(g), 1.15f);
+            b = std::pow(clampf(b), 1.15f);
+            break;
+        case 8: // High Fashion Editorial
+            r += 0.03f * (r - luma);
+            g += 0.03f * (g - luma);
+            b += 0.03f * (b - luma);
+            break;
+        case 9: // Nordic Cold Grade
+            b += 0.04f * std::pow(1.0f - luma, 1.5f);
+            r -= 0.02f * std::pow(1.0f - luma, 1.5f);
+            break;
+        case 10: // Desert Sun Warmth
+            r += 0.05f * std::pow(luma, 1.4f);
+            g += 0.025f * std::pow(luma, 1.4f);
+            break;
+        case 11: // Moody Shadow Balance
+            r = std::pow(clampf(r), 1.12f);
+            g = std::pow(clampf(g), 1.12f);
+            b = std::pow(clampf(b), 1.12f);
+            break;
+        case 12: // Clean Commercial Pop
+            r = luma + 1.15f * (r - luma);
+            g = luma + 1.15f * (g - luma);
+            b = luma + 1.15f * (b - luma);
+            break;
+        case 13: // Cinematic Soft Rolloff
+            r = r / (1.0f + r * 0.15f);
+            g = g / (1.0f + g * 0.15f);
+            b = b / (1.0f + b * 0.15f);
+            break;
+        default:
+            break;
+    }
+
+    return RGBColor(clampf(r), clampf(g), clampf(b), in.a);
 }
 
 std::shared_ptr<Lut3D> LutManager::LoadCustomLut(const std::string& filepath) {

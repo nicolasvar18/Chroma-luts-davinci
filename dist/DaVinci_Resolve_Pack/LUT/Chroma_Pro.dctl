@@ -172,16 +172,39 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         rgb = mat_mul(m_vlog, rgb);
     }
 
-    // Output Gamma (Rec.709)
+    // Output Gamma (Rec.709) with Luminance-Preserving Filmic Shoulder Tone Mapping
     if (p_cam_conv > 0) {
+        float luma = 0.2126f * rgb.x + 0.7152f * rgb.y + 0.0722f * rgb.z;
+        if (luma > 1e-6f) {
+            const float knee = 0.18f;
+            const float shoulder = 2.2f;
+            float toneGain = 1.0f;
+            if (luma > knee) {
+                float delta = luma - knee;
+                float targetTone = knee + (1.0f - knee) * (delta / (delta + (1.0f - knee) * shoulder));
+                toneGain = targetTone / luma;
+            }
+            rgb.x *= toneGain;
+            rgb.y *= toneGain;
+            rgb.z *= toneGain;
+
+            float mapped_luma = luma * toneGain;
+            if (mapped_luma > 0.82f) {
+                float desat = _fminf(1.0f, (mapped_luma - 0.82f) / 0.18f) * 0.45f;
+                rgb.x = (1.0f - desat) * rgb.x + desat * mapped_luma;
+                rgb.y = (1.0f - desat) * rgb.y + desat * mapped_luma;
+                rgb.z = (1.0f - desat) * rgb.z + desat * mapped_luma;
+            }
+        }
         float gammaPower = (p_output_gamma == 0) ? (1.0f / 2.4f) : ((p_output_gamma == 1) ? (1.0f / 2.2f) : 0.45f);
-        rgb.x = (rgb.x > 0.0f) ? _powf(rgb.x / (1.0f + rgb.x * 0.18f), gammaPower) : 0.0f;
-        rgb.y = (rgb.y > 0.0f) ? _powf(rgb.y / (1.0f + rgb.y * 0.18f), gammaPower) : 0.0f;
-        rgb.z = (rgb.z > 0.0f) ? _powf(rgb.z / (1.0f + rgb.z * 0.18f), gammaPower) : 0.0f;
+        rgb.x = (rgb.x > 0.0f) ? _powf(dctl_clamp(rgb.x, 0.0f, 1.0f), gammaPower) : 0.0f;
+        rgb.y = (rgb.y > 0.0f) ? _powf(dctl_clamp(rgb.y, 0.0f, 1.0f), gammaPower) : 0.0f;
+        rgb.z = (rgb.z > 0.0f) ? _powf(dctl_clamp(rgb.z, 0.0f, 1.0f), gammaPower) : 0.0f;
     }
 
     // 2. Basic Adjustments
-    if (p_basic_enable) {
+    bool doBasic = p_basic_enable || (p_exposure != 0.0f || p_temp != 0.0f || p_tint != 0.0f || p_contrast != 1.0f || p_saturation != 1.0f || p_highlights != 0.0f || p_fade != 0.0f || p_colour_richness != 0.0f || p_bleach_bypass != 0.0f);
+    if (doBasic) {
         // Exposure
         if (p_exposure != 0.0f) {
             float expMult = _powf(2.0f, p_exposure);
@@ -231,7 +254,8 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     }
 
     // 3. Black & White Point
-    if (p_bw_enable) {
+    bool doBW = p_bw_enable || (p_black_point != 0.0f || p_white_point != 0.0f);
+    if (doBW) {
         float bp = (p_black_point / 100.0f) * 0.15f;
         float wp = 1.0f + (p_white_point / 100.0f) * 0.15f;
         float rng = _fmaxf(1e-4f, wp - bp);
@@ -257,22 +281,30 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
             look.x = s_curve_dctl(look.x, 1.12f);
             look.y = s_curve_dctl(look.y, 1.12f);
             look.z = s_curve_dctl(look.z, 1.10f);
-            look.z += _powf(1.0f - luma, 2.0f) * 0.02f;
+            look.x += _powf(luma, 1.2f) * 0.02f;
+            look.z += _powf(1.0f - luma, 2.0f) * 0.015f;
         } else if (p_creative_look == 2) { // Ethereal Green
-            look.y += 0.02f * _powf(luma, 1.5f);
-            look.z += 0.015f * _powf(1.0f - luma, 2.0f);
+            look.y += 0.025f * _powf(luma, 1.3f);
+            look.x += 0.015f * _powf(1.0f - luma, 1.8f);
+            look.z -= 0.02f * _powf(luma, 1.5f);
         } else if (p_creative_look == 3) { // Cinema Warm
-            look.x += _sqrtf(luma) * 0.04f;
-            look.z -= _sqrtf(luma) * 0.025f;
+            look.x += _sqrtf(_fmaxf(0.0f, luma)) * 0.04f;
+            look.y += _sqrtf(_fmaxf(0.0f, luma)) * 0.018f;
+            look.z -= _sqrtf(_fmaxf(0.0f, luma)) * 0.035f;
         } else if (p_creative_look == 4) { // Cinema Blue
-            look.z += _powf(1.0f - luma, 1.8f) * 0.05f;
-            look.x -= _powf(1.0f - luma, 1.8f) * 0.02f;
+            look.z += _powf(1.0f - luma, 1.4f) * 0.04f;
+            look.x -= _powf(1.0f - luma, 1.4f) * 0.02f;
+            look.y += _powf(luma, 1.8f) * 0.006f;
+        } else if (p_creative_look == 5) { // Terra Tones
+            look.x += (0.8f - luma * 0.3f) * 0.03f;
+            look.y += (0.8f - luma * 0.3f) * 0.008f;
+            look.z -= (0.8f - luma * 0.3f) * 0.018f;
         } else if (p_creative_look == 6) { // Signature Film 2383
-            look.x = s_curve_dctl(look.x, 1.18f);
-            look.y = s_curve_dctl(look.y, 1.15f);
-            look.z = s_curve_dctl(look.z, 1.12f);
-            look.x += _powf(luma, 1.8f) * 0.03f;
-            look.z += _powf(1.0f - luma, 2.0f) * 0.04f;
+            look.x = s_curve_dctl(look.x, 1.16f);
+            look.y = s_curve_dctl(look.y, 1.14f);
+            look.z = s_curve_dctl(look.z, 1.10f);
+            look.x += _powf(luma, 1.6f) * 0.03f;
+            look.z += _powf(1.0f - luma, 2.0f) * 0.035f;
         }
 
         rgb.x = (1.0f - p_look_intensity) * rgb.x + p_look_intensity * look.x;
@@ -281,7 +313,8 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     }
 
     // 5. Finishing Tones
-    if (p_fin_enable && p_fin_intensity > 0.0f) {
+    bool doFin = p_fin_enable || (p_fin_profile > 0 && p_fin_intensity > 0.0f);
+    if (doFin && p_fin_intensity > 0.0f) {
         float luma = 0.2126f * rgb.x + 0.7152f * rgb.y + 0.0722f * rgb.z;
         float hWeight = _powf(luma, 1.8f) * p_fin_intensity;
         float sWeight = _powf(1.0f - luma, 1.8f) * p_fin_intensity;
@@ -289,14 +322,30 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         if (p_fin_profile == 0) { // Hollywood Glow
             rgb.x += hWeight * 0.04f;
             rgb.y += hWeight * 0.02f;
+        } else if (p_fin_profile == 1) { // Gold Mist
+            rgb.x += hWeight * 0.045f;
+            rgb.y += hWeight * 0.030f;
+            rgb.z -= hWeight * 0.020f;
         } else if (p_fin_profile == 2) { // Deep Teal & Orange
             rgb.x += hWeight * 0.035f - sWeight * 0.025f;
             rgb.z += sWeight * 0.05f - hWeight * 0.035f;
+        } else if (p_fin_profile == 3) { // Vintage Print Kodak 2383
+            rgb.x = s_curve_dctl(dctl_clamp(rgb.x, 0.0f, 1.0f), 1.08f) + hWeight * 0.02f;
+            rgb.y = s_curve_dctl(dctl_clamp(rgb.y, 0.0f, 1.0f), 1.06f);
+            rgb.z = s_curve_dctl(dctl_clamp(rgb.z, 0.0f, 1.0f), 1.04f) + sWeight * 0.03f;
+        } else if (p_fin_profile == 4) { // Pastel Dream
+            rgb.x = 0.06f + 0.90f * rgb.x;
+            rgb.y = 0.06f + 0.90f * rgb.y;
+            rgb.z = 0.07f + 0.88f * rgb.z;
+        } else if (p_fin_profile == 5) { // Nordic Cold Grade
+            rgb.z += sWeight * 0.04f;
+            rgb.x -= sWeight * 0.02f;
         }
     }
 
     // 6. Split Toning
-    if (p_split_enable) {
+    bool doSplit = p_split_enable || (p_split_high_sat > 0.0f || p_split_shadow_sat > 0.0f);
+    if (doSplit) {
         float luma = 0.2126f * rgb.x + 0.7152f * rgb.y + 0.0722f * rgb.z;
         float pivot = 0.5f + (p_split_balance / 100.0f) * 0.35f;
         float sWeight = _powf(_fmaxf(0.0f, (pivot - luma) / pivot), 1.5f);
@@ -307,7 +356,8 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     }
 
     // 7. Skin Tones Protection
-    if (p_skin_enable && p_skin_protect > 0.0f) {
+    bool doSkin = p_skin_enable || (p_skin_protect > 0.0f || p_skin_shift != 0.0f);
+    if (doSkin && p_skin_protect > 0.0f) {
         // Skin vector detection (I-line)
         float y_val = 0.299f * orig.x + 0.587f * orig.y + 0.114f * orig.z;
         float u_val = -0.147f * orig.x - 0.289f * orig.y + 0.436f * orig.z;
@@ -327,7 +377,8 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     }
 
     // 8. Film Grain Simulation
-    if (p_grain_enable && p_grain_amount > 0.0f) {
+    bool doGrain = p_grain_enable || (p_grain_amount > 0.0f);
+    if (doGrain && p_grain_amount > 0.0f) {
         float luma = 0.2126f * rgb.x + 0.7152f * rgb.y + 0.0722f * rgb.z;
         float midZone = 4.0f * luma * (1.0f - luma);
         float noise = (_sinf((float)p_X * 12.9898f + (float)p_Y * 78.233f) * 43758.5453f);
@@ -337,7 +388,8 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     }
 
     // 9. Halation
-    if (p_halo_enable && p_halo_amount > 0.0f) {
+    bool doHalo = p_halo_enable || (p_halo_amount > 0.0f);
+    if (doHalo && p_halo_amount > 0.0f) {
         float luma = 0.2126f * rgb.x + 0.7152f * rgb.y + 0.0722f * rgb.z;
         if (luma > 0.82f) {
             float excess = (luma - 0.82f) / 0.18f;
@@ -348,7 +400,8 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     }
 
     // 10. Advanced Vignette
-    if (p_vig_enable && p_vig_amount != 0.0f) {
+    bool doVig = p_vig_enable || (p_vig_amount != 0.0f);
+    if (doVig && p_vig_amount != 0.0f) {
         float nx = (float)p_X / (float)p_Width - 0.5f;
         float ny = (float)p_Y / (float)p_Height - 0.5f;
         float dist = _sqrtf(nx * nx + ny * ny);

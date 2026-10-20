@@ -35,27 +35,38 @@ private:
     }
 };
 
+#include <mutex>
+#include <unordered_map>
+
 class LutManager {
 public:
     static LutManager& Instance();
 
     void Initialize(const std::string& resourcesDir);
+    std::shared_ptr<Lut3D> GetCreativeLut(int lutIndex);
     std::shared_ptr<Lut3D> GetCreativeLut(int packIndex, int lutIndex);
     std::shared_ptr<Lut3D> GetFinishingLut(int profileIndex);
     std::shared_ptr<Lut3D> LoadCustomLut(const std::string& filepath);
+
+    // Procedural Fallback & Real-Time Look Emulation
+    RGBColor ProceduralCreativeGrade(const RGBColor& in, int lutIndex) const;
+    RGBColor ProceduralFinishingGrade(const RGBColor& in, int profileIndex) const;
 
     const std::vector<std::string>& GetCreativeLutNames() const { return m_creativeNames; }
     const std::vector<std::string>& GetFinishingNames() const { return m_finishingNames; }
 
 private:
     LutManager();
+    std::string FindLutPath(const std::string& relPath) const;
+
     std::string m_baseDir;
     std::vector<std::string> m_creativeNames;
     std::vector<std::string> m_finishingNames;
-    std::vector<std::shared_ptr<Lut3D>> m_creativeLuts;
-    std::vector<std::shared_ptr<Lut3D>> m_finishingLuts;
+    std::unordered_map<int, std::shared_ptr<Lut3D>> m_creativeCache;
+    std::unordered_map<int, std::shared_ptr<Lut3D>> m_finishingCache;
     std::shared_ptr<Lut3D> m_customLut;
     std::string m_customLutPath;
+    mutable std::mutex m_lutMutex;
 };
 
 } // namespace Chroma

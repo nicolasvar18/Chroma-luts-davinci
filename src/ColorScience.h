@@ -69,6 +69,68 @@ float DecodeNikonNLog(float v);
 void ApplyGamutMatrix(int cameraProfile, float& r, float& g, float& b);
 void LinearToRec709OETF(int outGamma, float& r, float& g, float& b);
 
+// Fast Precomputed Real-Time Log Converter for 60+ FPS Video Preview
+struct FastLogConverter {
+    float decode_lut[4096];
+    float gain_lut[4096];
+    float gamma_lut[4096];
+    float m[3][3];
+    int cameraProfile;
+    int outGamma;
+    bool active;
+
+    FastLogConverter();
+    void Setup(int profile, int gamma);
+
+    inline RGBColor Convert(float in_r, float in_g, float in_b, float in_a) const {
+        if (!active) return RGBColor(in_r, in_g, in_b, in_a);
+
+        // 1. Fast 1D table decode (Log -> Linear Scene Reflectance)
+        int ir = std::max(0, std::min(4095, static_cast<int>(in_r * 4095.0f + 0.5f)));
+        int ig = std::max(0, std::min(4095, static_cast<int>(in_g * 4095.0f + 0.5f)));
+        int ib = std::max(0, std::min(4095, static_cast<int>(in_b * 4095.0f + 0.5f)));
+
+        float lr = decode_lut[ir];
+        float lg = decode_lut[ig];
+        float lb = decode_lut[ib];
+
+        // 2. 3x3 Color Matrix (Camera Gamut to Rec.709 Linear)
+        float r709 = m[0][0]*lr + m[0][1]*lg + m[0][2]*lb;
+        float g709 = m[1][0]*lr + m[1][1]*lg + m[1][2]*lb;
+        float b709 = m[2][0]*lr + m[2][1]*lg + m[2][2]*lb;
+
+        // 3. Luminance-Preserving Filmic Shoulder Tone Mapping
+        // Prevents color/hue shifting on skin tones and highlights
+        float luma = 0.2126f * r709 + 0.7152f * g709 + 0.0722f * b709;
+        if (luma <= 1e-6f) {
+            return RGBColor(0.0f, 0.0f, 0.0f, in_a);
+        }
+
+        int iluma = std::max(0, std::min(4095, static_cast<int>(luma * 256.0f + 0.5f)));
+        float toneGain = gain_lut[iluma];
+
+        float mapped_r = r709 * toneGain;
+        float mapped_g = g709 * toneGain;
+        float mapped_b = b709 * toneGain;
+
+        // Specular highlight desaturation (smooth analog film roll-off)
+        float mapped_luma = luma * toneGain;
+        if (mapped_luma > 0.82f) {
+            float desat = std::min(1.0f, (mapped_luma - 0.82f) / 0.18f) * 0.45f;
+            mapped_r = (1.0f - desat) * mapped_r + desat * mapped_luma;
+            mapped_g = (1.0f - desat) * mapped_g + desat * mapped_luma;
+            mapped_b = (1.0f - desat) * mapped_b + desat * mapped_luma;
+        }
+
+        // 4. Fast 1D Output Gamma Table (Linear -> Rec.709 Gamma 2.4/2.2/sRGB)
+        int gr = std::max(0, std::min(4095, static_cast<int>(clampf(mapped_r) * 4095.0f + 0.5f)));
+        int gg = std::max(0, std::min(4095, static_cast<int>(clampf(mapped_g) * 4095.0f + 0.5f)));
+        int gb = std::max(0, std::min(4095, static_cast<int>(clampf(mapped_b) * 4095.0f + 0.5f)));
+
+        return RGBColor(gamma_lut[gr], gamma_lut[gg], gamma_lut[gb], in_a);
+    }
+};
+
 // Camera Log to Rec.709 Master Conversion
 RGBColor ConvertCameraLogToRec709(const RGBColor& inPixel, int cameraProfile, int outGamma);
 

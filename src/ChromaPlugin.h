@@ -13,7 +13,7 @@
 
 #define kPluginIdentifier "com.chromalab.chromapro"
 #define kPluginVersionMajor 1
-#define kPluginVersionMinor 0
+#define kPluginVersionMinor 1
 
 // Parameter Names
 #define kParamGroupLuts "GroupLUTs"

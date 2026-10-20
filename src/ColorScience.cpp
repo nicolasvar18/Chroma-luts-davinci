@@ -266,17 +266,15 @@ void ApplyGamutMatrix(int cameraProfile, float& r, float& g, float& b) {
 void LinearToRec709OETF(int outGamma, float& r, float& g, float& b) {
     auto convertChannel = [outGamma](float v) -> float {
         if (v <= 0.0f) return 0.0f;
-        // Soft highlight compression rolloff
-        float comp = v / (1.0f + v * 0.18f);
         if (outGamma == OUT_REC709_GAMMA_24) {
-            return std::pow(comp, 1.0f / 2.4f);
+            return std::pow(clampf(v), 1.0f / 2.4f);
         } else if (outGamma == OUT_REC709_GAMMA_22) {
-            return std::pow(comp, 1.0f / 2.2f);
+            return std::pow(clampf(v), 1.0f / 2.2f);
         } else if (outGamma == OUT_SRGB) {
-            return (comp <= 0.0031308f) ? (comp * 12.92f) : (1.055f * std::pow(comp, 1.0f / 2.4f) - 0.055f);
+            return (v <= 0.0031308f) ? (v * 12.92f) : (1.055f * std::pow(clampf(v), 1.0f / 2.4f) - 0.055f);
         } else {
             // Standard BT.709 OETF
-            return (comp < 0.018f) ? (comp * 4.5f) : (1.099f * std::pow(comp, 0.45f) - 0.099f);
+            return (v < 0.018f) ? (v * 4.5f) : (1.099f * std::pow(clampf(v), 0.45f) - 0.099f);
         }
     };
     r = convertChannel(r);
@@ -284,107 +282,166 @@ void LinearToRec709OETF(int outGamma, float& r, float& g, float& b) {
     b = convertChannel(b);
 }
 
-RGBColor ConvertCameraLogToRec709(const RGBColor& inPixel, int cameraProfile, int outGamma) {
-    if (cameraProfile == CAM_NONE) return inPixel;
+// ---------------------------------------------------------------------
+// FastLogConverter Implementation
+// ---------------------------------------------------------------------
 
-    float r = inPixel.r;
-    float g = inPixel.g;
-    float b = inPixel.b;
+FastLogConverter::FastLogConverter() : cameraProfile(0), outGamma(0), active(false) {
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            m[i][j] = (i == j) ? 1.0f : 0.0f;
+        }
+    }
+    for (int i = 0; i < 4096; ++i) {
+        decode_lut[i] = static_cast<float>(i) / 4095.0f;
+        gain_lut[i] = 1.0f;
+        gamma_lut[i] = static_cast<float>(i) / 4095.0f;
+    }
+}
 
-    // 1. Decode Log to Linear
-    switch (cameraProfile) {
+void FastLogConverter::Setup(int profile, int gamma) {
+    cameraProfile = profile;
+    outGamma = gamma;
+    if (profile == CAM_NONE) {
+        active = false;
+        return;
+    }
+    active = true;
+
+    // 1. Precalculate 1D decode table (0..1 encoded -> scene linear reflectance)
+    for (int i = 0; i < 4096; ++i) {
+        float p = static_cast<float>(i) / 4095.0f;
+        float linearVal = 0.0f;
+        switch (profile) {
+            case CAM_APPLE_LOG_IPHONE: linearVal = DecodeAppleLog(p); break;
+            case CAM_SONY_SLOG3: linearVal = DecodeSonySLog3(p); break;
+            case CAM_SONY_SLOG2: linearVal = DecodeSonySLog2(p); break;
+            case CAM_CANON_CLOG: linearVal = DecodeCanonCLog(p); break;
+            case CAM_CANON_CLOG2: linearVal = DecodeCanonCLog2(p); break;
+            case CAM_CANON_CLOG3: linearVal = DecodeCanonCLog3(p); break;
+            case CAM_PANASONIC_VLOG: linearVal = DecodePanasonicVLog(p); break;
+            case CAM_BMD_FILM_GEN5:
+            case CAM_BMD_FILM_GEN4: linearVal = DecodeBMDFilmGen5(p); break;
+            case CAM_FUJI_FLOG: linearVal = DecodeFujiFLog(p); break;
+            case CAM_FUJI_FLOG2: linearVal = DecodeFujiFLog2(p); break;
+            case CAM_DJI_DLOG: linearVal = DecodeDJIDLog(p); break;
+            case CAM_DJI_DLOG_M: linearVal = DecodeDJIDLogM(p); break;
+            case CAM_ARRI_LOGC3: linearVal = DecodeArriLogC3(p); break;
+            case CAM_ARRI_LOGC4: linearVal = DecodeArriLogC4(p); break;
+            case CAM_RED_LOG3G10: linearVal = DecodeRedLog3G10(p); break;
+            case CAM_NIKON_NLOG: linearVal = DecodeNikonNLog(p); break;
+            default: linearVal = p; break;
+        }
+        decode_lut[i] = linearVal;
+    }
+
+    // 2. Setup 3x3 Matrix
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            m[i][j] = (i == j) ? 1.0f : 0.0f;
+        }
+    }
+    switch (profile) {
         case CAM_APPLE_LOG_IPHONE:
-            r = DecodeAppleLog(r);
-            g = DecodeAppleLog(g);
-            b = DecodeAppleLog(b);
+        case CAM_DJI_DLOG:
+        case CAM_DJI_DLOG_M:
+        case CAM_NIKON_NLOG:
+            // BT.2020 to Rec.709
+            m[0][0] = 1.6604910f; m[0][1] = -0.5876411f; m[0][2] = -0.0728499f;
+            m[1][0] = -0.1245505f; m[1][1] = 1.1328999f; m[1][2] = -0.0083494f;
+            m[2][0] = -0.0181508f; m[2][1] = -0.1005789f; m[2][2] = 1.1187297f;
             break;
         case CAM_SONY_SLOG3:
-            r = DecodeSonySLog3(r);
-            g = DecodeSonySLog3(g);
-            b = DecodeSonySLog3(b);
-            break;
-        case CAM_SONY_SLOG2:
-            r = DecodeSonySLog2(r);
-            g = DecodeSonySLog2(g);
-            b = DecodeSonySLog2(b);
-            break;
-        case CAM_CANON_CLOG:
-            r = DecodeCanonCLog(r);
-            g = DecodeCanonCLog(g);
-            b = DecodeCanonCLog(b);
+            m[0][0] = 1.599434f; m[0][1] = -0.521503f; m[0][2] = -0.077931f;
+            m[1][0] = -0.201484f; m[1][1] = 1.305260f; m[1][2] = -0.103776f;
+            m[2][0] = -0.016616f; m[2][1] = -0.154098f; m[2][2] = 1.170714f;
             break;
         case CAM_CANON_CLOG2:
-            r = DecodeCanonCLog2(r);
-            g = DecodeCanonCLog2(g);
-            b = DecodeCanonCLog2(b);
-            break;
         case CAM_CANON_CLOG3:
-            r = DecodeCanonCLog3(r);
-            g = DecodeCanonCLog3(g);
-            b = DecodeCanonCLog3(b);
+            m[0][0] = 1.7058f; m[0][1] = -0.6242f; m[0][2] = -0.0816f;
+            m[1][0] = -0.1197f; m[1][1] = 1.1578f; m[1][2] = -0.0381f;
+            m[2][0] = -0.0234f; m[2][1] = -0.1244f; m[2][2] = 1.1478f;
             break;
         case CAM_PANASONIC_VLOG:
-            r = DecodePanasonicVLog(r);
-            g = DecodePanasonicVLog(g);
-            b = DecodePanasonicVLog(b);
+            m[0][0] = 1.806576f; m[0][1] = -0.695697f; m[0][2] = -0.110879f;
+            m[1][0] = -0.170090f; m[1][1] = 1.305954f; m[1][2] = -0.135864f;
+            m[2][0] = -0.025206f; m[2][1] = -0.154465f; m[2][2] = 1.179671f;
             break;
         case CAM_BMD_FILM_GEN5:
         case CAM_BMD_FILM_GEN4:
-            r = DecodeBMDFilmGen5(r);
-            g = DecodeBMDFilmGen5(g);
-            b = DecodeBMDFilmGen5(b);
+            m[0][0] = 1.7124f; m[0][1] = -0.6053f; m[0][2] = -0.1071f;
+            m[1][0] = -0.1448f; m[1][1] = 1.2361f; m[1][2] = -0.0913f;
+            m[2][0] = -0.0199f; m[2][1] = -0.1189f; m[2][2] = 1.1388f;
             break;
         case CAM_FUJI_FLOG:
-            r = DecodeFujiFLog(r);
-            g = DecodeFujiFLog(g);
-            b = DecodeFujiFLog(b);
-            break;
         case CAM_FUJI_FLOG2:
-            r = DecodeFujiFLog2(r);
-            g = DecodeFujiFLog2(g);
-            b = DecodeFujiFLog2(b);
-            break;
-        case CAM_DJI_DLOG:
-            r = DecodeDJIDLog(r);
-            g = DecodeDJIDLog(g);
-            b = DecodeDJIDLog(b);
-            break;
-        case CAM_DJI_DLOG_M:
-            r = DecodeDJIDLogM(r);
-            g = DecodeDJIDLogM(g);
-            b = DecodeDJIDLogM(b);
+            m[0][0] = 1.6508f; m[0][1] = -0.5694f; m[0][2] = -0.0814f;
+            m[1][0] = -0.1352f; m[1][1] = 1.1812f; m[1][2] = -0.0460f;
+            m[2][0] = -0.0215f; m[2][1] = -0.1211f; m[2][2] = 1.1426f;
             break;
         case CAM_ARRI_LOGC3:
-            r = DecodeArriLogC3(r);
-            g = DecodeArriLogC3(g);
-            b = DecodeArriLogC3(b);
-            break;
         case CAM_ARRI_LOGC4:
-            r = DecodeArriLogC4(r);
-            g = DecodeArriLogC4(g);
-            b = DecodeArriLogC4(b);
+            m[0][0] = 1.6175f; m[0][1] = -0.5373f; m[0][2] = -0.0802f;
+            m[1][0] = -0.0706f; m[1][1] = 1.1346f; m[1][2] = -0.0640f;
+            m[2][0] = -0.0211f; m[2][1] = -0.1570f; m[2][2] = 1.1781f;
             break;
         case CAM_RED_LOG3G10:
-            r = DecodeRedLog3G10(r);
-            g = DecodeRedLog3G10(g);
-            b = DecodeRedLog3G10(b);
-            break;
-        case CAM_NIKON_NLOG:
-            r = DecodeNikonNLog(r);
-            g = DecodeNikonNLog(g);
-            b = DecodeNikonNLog(b);
+            m[0][0] = 1.6705f; m[0][1] = -0.5401f; m[0][2] = -0.1304f;
+            m[1][0] = -0.0988f; m[1][1] = 1.1895f; m[1][2] = -0.0907f;
+            m[2][0] = -0.0157f; m[2][1] = -0.1114f; m[2][2] = 1.1271f;
             break;
         default:
             break;
     }
 
-    // 2. Color Space Gamut Transform to Rec.709
-    ApplyGamutMatrix(cameraProfile, r, g, b);
+    // 3. Precalculate Filmic Shoulder Gain Table
+    const float knee = 0.18f; // 18% middle gray anchor
+    const float shoulder = 2.2f;
+    for (int i = 0; i < 4096; ++i) {
+        float luma = static_cast<float>(i) / 256.0f;
+        if (luma <= 1e-6f) {
+            gain_lut[i] = 1.0f;
+        } else if (luma <= knee) {
+            gain_lut[i] = 1.0f;
+        } else {
+            float delta = luma - knee;
+            float targetTone = knee + (1.0f - knee) * (delta / (delta + (1.0f - knee) * shoulder));
+            gain_lut[i] = targetTone / luma;
+        }
+    }
 
-    // 3. Output OETF (Gamma mapping)
-    LinearToRec709OETF(outGamma, r, g, b);
+    // 4. Precalculate 1D Output Gamma Table
+    for (int i = 0; i < 4096; ++i) {
+        float v = static_cast<float>(i) / 4095.0f;
+        float out = v;
+        if (gamma == OUT_REC709_GAMMA_24) {
+            out = std::pow(v, 1.0f / 2.4f);
+        } else if (gamma == OUT_REC709_GAMMA_22) {
+            out = std::pow(v, 1.0f / 2.2f);
+        } else if (gamma == OUT_SRGB) {
+            out = (v <= 0.0031308f) ? (v * 12.92f) : (1.055f * std::pow(v, 1.0f / 2.4f) - 0.055f);
+        } else {
+            // Standard BT.709 OETF
+            out = (v < 0.018f) ? (v * 4.5f) : (1.099f * std::pow(v, 0.45f) - 0.099f);
+        }
+        gamma_lut[i] = clampf(out);
+    }
+}
 
-    return RGBColor(clampf(r), clampf(g), clampf(b), inPixel.a);
+RGBColor ConvertCameraLogToRec709(const RGBColor& inPixel, int cameraProfile, int outGamma) {
+    if (cameraProfile == CAM_NONE) return inPixel;
+
+    static thread_local FastLogConverter s_cachedConverter;
+    static thread_local int s_lastProfile = -1;
+    static thread_local int s_lastGamma = -1;
+
+    if (s_lastProfile != cameraProfile || s_lastGamma != outGamma) {
+        s_cachedConverter.Setup(cameraProfile, outGamma);
+        s_lastProfile = cameraProfile;
+        s_lastGamma = outGamma;
+    }
+
+    return s_cachedConverter.Convert(inPixel.r, inPixel.g, inPixel.b, inPixel.a);
 }
 
 // ---------------------------------------------------------------------

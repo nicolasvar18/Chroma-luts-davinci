@@ -21,6 +21,16 @@ echo "[*] Limpiando atributos de cuarentena de macOS (Gatekeeper)..."
 xattr -cr "${SCRIPT_DIR}" 2>/dev/null || true
 xattr -cr "${BASE_DIR}" 2>/dev/null || true
 
+# Detect dist directory location
+DIST_DIR=""
+if [ -d "${SCRIPT_DIR}/dist" ]; then
+    DIST_DIR="${SCRIPT_DIR}/dist"
+elif [ -d "${BASE_DIR}/dist" ]; then
+    DIST_DIR="${BASE_DIR}/dist"
+elif [ -d "${SCRIPT_DIR}/../dist" ]; then
+    DIST_DIR="${SCRIPT_DIR}/../dist"
+fi
+
 # 1. Crear directorios de DaVinci Resolve si no existen
 mkdir -p "${RESOLVE_LUT_DIR}/ChromaPro"
 
@@ -29,32 +39,52 @@ echo "[+] Instalando 30 Conversion LUTs (Apple iPhone Log, Sony, Canon...)..."
 echo "[+] Instalando 65 Creative LUTs (Commercial, Ethereal Green, Cinema Warm...)..."
 echo "[+] Instalando 13 Finishing Profiles..."
 
-if [ -d "${BASE_DIR}/dist/DaVinci_Resolve_Pack/LUT/ChromaPro" ]; then
-    cp -R "${BASE_DIR}/dist/DaVinci_Resolve_Pack/LUT/ChromaPro/"* "${RESOLVE_LUT_DIR}/ChromaPro/"
+if [ -n "${DIST_DIR}" ] && [ -d "${DIST_DIR}/DaVinci_Resolve_Pack/LUT/ChromaPro" ]; then
+    cp -R "${DIST_DIR}/DaVinci_Resolve_Pack/LUT/ChromaPro/"* "${RESOLVE_LUT_DIR}/ChromaPro/"
+    xattr -cr "${RESOLVE_LUT_DIR}/ChromaPro" 2>/dev/null || true
+    echo "[OK] LUTs instalados exitosamente en: ${RESOLVE_LUT_DIR}/ChromaPro"
+elif [ -d "${BASE_DIR}/assets/LUTs" ]; then
+    cp -R "${BASE_DIR}/assets/LUTs/"* "${RESOLVE_LUT_DIR}/ChromaPro/"
     xattr -cr "${RESOLVE_LUT_DIR}/ChromaPro" 2>/dev/null || true
     echo "[OK] LUTs instalados exitosamente en: ${RESOLVE_LUT_DIR}/ChromaPro"
 fi
 
 # 3. Instalar Chroma_Pro.dctl (Aceleracion Metal nativa)
-if [ -f "${BASE_DIR}/dctl/Chroma_Pro.dctl" ]; then
+if [ -n "${DIST_DIR}" ] && [ -f "${DIST_DIR}/DaVinci_Resolve_Pack/LUT/Chroma_Pro.dctl" ]; then
+    cp "${DIST_DIR}/DaVinci_Resolve_Pack/LUT/Chroma_Pro.dctl" "${RESOLVE_LUT_DIR}/Chroma_Pro.dctl"
+    xattr -cr "${RESOLVE_LUT_DIR}/Chroma_Pro.dctl" 2>/dev/null || true
+    echo "[OK] Plugin DCTL con aceleracion Apple Metal instalado en: ${RESOLVE_LUT_DIR}/Chroma_Pro.dctl"
+elif [ -f "${BASE_DIR}/dctl/Chroma_Pro.dctl" ]; then
     cp "${BASE_DIR}/dctl/Chroma_Pro.dctl" "${RESOLVE_LUT_DIR}/Chroma_Pro.dctl"
+    xattr -cr "${RESOLVE_LUT_DIR}/Chroma_Pro.dctl" 2>/dev/null || true
+    echo "[OK] Plugin DCTL con aceleracion Apple Metal instalado en: ${RESOLVE_LUT_DIR}/Chroma_Pro.dctl"
+elif [ -f "${SCRIPT_DIR}/dctl/Chroma_Pro.dctl" ]; then
+    cp "${SCRIPT_DIR}/dctl/Chroma_Pro.dctl" "${RESOLVE_LUT_DIR}/Chroma_Pro.dctl"
     xattr -cr "${RESOLVE_LUT_DIR}/Chroma_Pro.dctl" 2>/dev/null || true
     echo "[OK] Plugin DCTL con aceleracion Apple Metal instalado en: ${RESOLVE_LUT_DIR}/Chroma_Pro.dctl"
 fi
 
 # 4. Instalar OpenFX Bundle en /Library/OFX/Plugins/ (Ruta estandar de DaVinci Resolve)
-if [ -d "${BASE_DIR}/dist/ChromaPro.ofx.bundle" ]; then
+OFX_SRC=""
+if [ -n "${DIST_DIR}" ] && [ -d "${DIST_DIR}/ChromaPro.ofx.bundle" ]; then
+    OFX_SRC="${DIST_DIR}/ChromaPro.ofx.bundle"
+elif [ -d "${BASE_DIR}/dist/ChromaPro.ofx.bundle" ]; then
+    OFX_SRC="${BASE_DIR}/dist/ChromaPro.ofx.bundle"
+fi
+
+if [ -n "${OFX_SRC}" ]; then
     echo "[+] Instalando Plugin OpenFX para Effects Library / Video Plugins..."
     
     # Intentar copiar a /Library/OFX/Plugins (si no tiene permisos, pide sudo)
     if [ -w "${OFX_SYSTEM_DIR}" ]; then
-        cp -R "${BASE_DIR}/dist/ChromaPro.ofx.bundle" "${OFX_SYSTEM_DIR}/"
+        mkdir -p "${OFX_SYSTEM_DIR}"
+        cp -R "${OFX_SRC}" "${OFX_SYSTEM_DIR}/"
         xattr -cr "${OFX_SYSTEM_DIR}/ChromaPro.ofx.bundle" 2>/dev/null || true
         echo "[OK] Plugin OpenFX instalado en: ${OFX_SYSTEM_DIR}/ChromaPro.ofx.bundle"
     else
-        echo "[i] Copiando a /Library/OFX/Plugins (se pueden requerir permisos de administrador)..."
+        echo "[i] Copiando a /Library/OFX/Plugins (se requieren permisos de administrador)..."
         sudo mkdir -p "${OFX_SYSTEM_DIR}"
-        sudo cp -R "${BASE_DIR}/dist/ChromaPro.ofx.bundle" "${OFX_SYSTEM_DIR}/"
+        sudo cp -R "${OFX_SRC}" "${OFX_SYSTEM_DIR}/"
         sudo xattr -cr "${OFX_SYSTEM_DIR}/ChromaPro.ofx.bundle"
         echo "[OK] Plugin OpenFX instalado exitosamente en: ${OFX_SYSTEM_DIR}/ChromaPro.ofx.bundle"
     fi
