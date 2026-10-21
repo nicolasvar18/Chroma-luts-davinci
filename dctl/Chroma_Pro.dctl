@@ -4,7 +4,7 @@
 // =============================================================================
 
 // --- LUTs & Camera Conversions ---
-DEFINE_UI_PARAMS(p_cam_conv, Conversion Profile, DCTLUI_COMBO_BOX, 1, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 }, { "None", "Apple iPhone Log (BT.2020)", "Sony S-Log3 (S-Gamut3.Cine)", "Sony S-Log2", "Canon C-Log", "Canon C-Log2 (Cinema Gamut)", "Canon C-Log3 (Cinema Gamut)", "Panasonic V-Log (V-Gamut)", "Blackmagic Film Gen 5", "Fujifilm F-Log", "Fujifilm F-Log2", "DJI D-Log", "DJI D-Log M", "ARRI LogC3", "ARRI LogC4" })
+DEFINE_UI_PARAMS(p_cam_conv, Conversion Profile, DCTLUI_COMBO_BOX, 0, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 }, { "None", "Apple iPhone Log (BT.2020)", "Sony S-Log3 (S-Gamut3.Cine)", "Sony S-Log2", "Canon C-Log", "Canon C-Log2 (Cinema Gamut)", "Canon C-Log3 (Cinema Gamut)", "Panasonic V-Log (V-Gamut)", "Blackmagic Film Gen 5", "Blackmagic Film Gen 4", "Fujifilm F-Log", "Fujifilm F-Log2", "DJI D-Log", "DJI D-Log M", "ARRI LogC3", "ARRI LogC4", "RED Log3G10 (REDWideGamut)", "Nikon N-Log" })
 DEFINE_UI_PARAMS(p_output_gamma, Output Gamma, DCTLUI_COMBO_BOX, 0, { 0, 1, 2 }, { "Rec.709 Gamma 2.4", "Rec.709 Gamma 2.2", "Rec.709 Standard OETF" })
 DEFINE_UI_PARAMS(p_creative_look, Creative Look Pack, DCTLUI_COMBO_BOX, 0, { 0, 1, 2, 3, 4, 5, 6 }, { "None", "Commercial Clean", "Ethereal Green", "Cinema Warm", "Cinema Blue", "Terra Tones", "Signature Film 2383" })
 DEFINE_UI_PARAMS(p_look_intensity, Look Intensity, DCTLUI_SLIDER_FLOAT, 1.0, 0.0, 2.0, 0.01)
@@ -28,12 +28,12 @@ DEFINE_UI_PARAMS(p_white_point, White Point, DCTLUI_SLIDER_FLOAT, 0.0, -20.0, 20
 DEFINE_UI_PARAMS(p_color_mode, Color Mode, DCTLUI_COMBO_BOX, 0, { 0, 1, 2 }, { "Normal", "Luma Only", "Hue Preserved" })
 
 // --- Finishing Tones ---
-DEFINE_UI_PARAMS(p_fin_enable, Finishing Tones: Enable, DCTLUI_CHECK_BOX, 0)
-DEFINE_UI_PARAMS(p_fin_profile, Finishing Profile, DCTLUI_COMBO_BOX, 0, { 0, 1, 2, 3, 4, 5 }, { "01 Hollywood Glow", "02 Gold Mist", "03 Deep Teal & Orange", "04 Vintage Print Kodak 2383", "05 Pastel Dream", "06 Nordic Cold Grade" })
+DEFINE_UI_PARAMS(p_fin_enable, Finishing Tones: Enable, DCTLUI_CHECK_BOX, 1)
+DEFINE_UI_PARAMS(p_fin_profile, Finishing Profile, DCTLUI_COMBO_BOX, 0, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 }, { "None", "01 Hollywood Glow", "02 Gold Mist", "03 Deep Teal & Orange", "04 Vintage Print Kodak 2383", "05 Pastel Dream", "06 Fuji Film Stock 3510", "07 Silverscreen Mono", "08 High Fashion Editorial", "09 Nordic Cold Grade", "10 Desert Sun Warmth", "11 Moody Shadow Balance", "12 Clean Commercial Pop", "13 Cinematic Soft Rolloff" })
 DEFINE_UI_PARAMS(p_fin_intensity, Finishing Intensity, DCTLUI_SLIDER_FLOAT, 1.0, 0.0, 1.0, 0.01)
 
 // --- Split Toning ---
-DEFINE_UI_PARAMS(p_split_enable, Split Toning: Enable, DCTLUI_CHECK_BOX, 0)
+DEFINE_UI_PARAMS(p_split_enable, Split Toning: Enable, DCTLUI_CHECK_BOX, 1)
 DEFINE_UI_PARAMS(p_split_high_hue, Highlight Hue, DCTLUI_SLIDER_FLOAT, 40.0, 0.0, 360.0, 1.0)
 DEFINE_UI_PARAMS(p_split_high_sat, Highlight Saturation, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 50.0, 0.1)
 DEFINE_UI_PARAMS(p_split_shadow_hue, Shadow Hue, DCTLUI_SLIDER_FLOAT, 210.0, 0.0, 360.0, 1.0)
@@ -41,18 +41,27 @@ DEFINE_UI_PARAMS(p_split_shadow_sat, Shadow Saturation, DCTLUI_SLIDER_FLOAT, 0.0
 DEFINE_UI_PARAMS(p_split_balance, Split Balance, DCTLUI_SLIDER_FLOAT, 0.0, -50.0, 50.0, 0.1)
 
 // --- Skin Tones ---
-DEFINE_UI_PARAMS(p_skin_enable, Skin Tones: Enable, DCTLUI_CHECK_BOX, 0)
-DEFINE_UI_PARAMS(p_skin_protect, Skin Protection, DCTLUI_SLIDER_FLOAT, 50.0, 0.0, 100.0, 0.1)
+DEFINE_UI_PARAMS(p_skin_enable, Skin Tones: Enable, DCTLUI_CHECK_BOX, 1)
+DEFINE_UI_PARAMS(p_skin_protect, Skin Protection, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.1)
 DEFINE_UI_PARAMS(p_skin_shift, Skin Hue Shift, DCTLUI_SLIDER_FLOAT, 0.0, -30.0, 30.0, 0.1)
 
+// --- Color Punch ---
+DEFINE_UI_PARAMS(p_punch_enable, Color Punch: Enable, DCTLUI_CHECK_BOX, 1)
+DEFINE_UI_PARAMS(p_red_boost, Red Boost, DCTLUI_SLIDER_FLOAT, 0.0, -50.0, 50.0, 0.1)
+DEFINE_UI_PARAMS(p_green_boost, Green Boost, DCTLUI_SLIDER_FLOAT, 0.0, -50.0, 50.0, 0.1)
+DEFINE_UI_PARAMS(p_blue_boost, Blue Boost, DCTLUI_SLIDER_FLOAT, 0.0, -50.0, 50.0, 0.1)
+DEFINE_UI_PARAMS(p_cyan_boost, Cyan Boost, DCTLUI_SLIDER_FLOAT, 0.0, -50.0, 50.0, 0.1)
+DEFINE_UI_PARAMS(p_mag_boost, Magenta Boost, DCTLUI_SLIDER_FLOAT, 0.0, -50.0, 50.0, 0.1)
+DEFINE_UI_PARAMS(p_yel_boost, Yellow Boost, DCTLUI_SLIDER_FLOAT, 0.0, -50.0, 50.0, 0.1)
+
 // --- Film Grain & Halation ---
-DEFINE_UI_PARAMS(p_grain_enable, Film Grain: Enable, DCTLUI_CHECK_BOX, 0)
-DEFINE_UI_PARAMS(p_grain_amount, Grain Amount, DCTLUI_SLIDER_FLOAT, 25.0, 0.0, 100.0, 0.5)
-DEFINE_UI_PARAMS(p_halo_enable, Halation: Enable, DCTLUI_CHECK_BOX, 0)
-DEFINE_UI_PARAMS(p_halo_amount, Halation Amount, DCTLUI_SLIDER_FLOAT, 30.0, 0.0, 100.0, 0.5)
+DEFINE_UI_PARAMS(p_grain_enable, Film Grain: Enable, DCTLUI_CHECK_BOX, 1)
+DEFINE_UI_PARAMS(p_grain_amount, Grain Amount, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.5)
+DEFINE_UI_PARAMS(p_halo_enable, Halation: Enable, DCTLUI_CHECK_BOX, 1)
+DEFINE_UI_PARAMS(p_halo_amount, Halation Amount, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.5)
 
 // --- Vignette ---
-DEFINE_UI_PARAMS(p_vig_enable, Vignette: Enable, DCTLUI_CHECK_BOX, 0)
+DEFINE_UI_PARAMS(p_vig_enable, Vignette: Enable, DCTLUI_CHECK_BOX, 1)
 DEFINE_UI_PARAMS(p_vig_amount, Vignette Amount, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 50.0, 0.5)
 DEFINE_UI_PARAMS(p_vig_size, Vignette Size, DCTLUI_SLIDER_FLOAT, 1.0, 0.2, 2.0, 0.01)
 
@@ -62,43 +71,6 @@ DEFINE_UI_PARAMS(p_vig_size, Vignette Size, DCTLUI_SLIDER_FLOAT, 1.0, 0.2, 2.0, 
 
 __DEVICE__ float dctl_clamp(float v, float mn, float mx) {
     return _fmaxf(mn, _fminf(mx, v));
-}
-
-__DEVICE__ float decode_apple_log_dctl(float P) {
-    // Official Apple Log constants
-    const float R0 = -0.05641088f;
-    const float Rt = 0.01f;
-    const float c = 47.28711236f;
-    const float beta = 0.00964052f;
-    const float gamma = 0.08550479f;
-    const float delta = 0.69336945f;
-    const float Pt = c * ((Rt - R0) * (Rt - R0));
-
-    if (P >= Pt) {
-        return _powf(2.0f, (P - delta) / gamma) - beta;
-    } else if (P >= 0.0f) {
-        return _sqrtf(_fmaxf(0.0f, P / c)) + R0;
-    }
-    return R0;
-}
-
-__DEVICE__ float decode_sony_slog3_dctl(float s) {
-    if (s >= 171.21029f / 1023.0f) {
-        return _powf(10.0f, (s * 1023.0f - 420.0f) / 261.5f) * 0.19f - 0.01f;
-    }
-    return (s * 1023.0f - 95.0f) * 0.18f / 87.25f / 1.12f;
-}
-
-__DEVICE__ float decode_vlog_dctl(float v) {
-    if (v < 0.181f) return (v - 0.125f) / 5.6f;
-    return _powf(10.0f, (v - 0.598206f) / 0.241514f) - 0.0075f;
-}
-
-__DEVICE__ float decode_clog3_dctl(float c) {
-    if (c >= 0.0730597f) {
-        return (_powf(10.0f, (c - 0.0730597f) / 0.38048f) - 1.0f) * 0.18f / 31.0f;
-    }
-    return (c - 0.0730597f) * 0.18f / (31.0f * 0.38048f * 2.302585f);
 }
 
 __DEVICE__ float3 mat_mul(const float m[3][3], float3 v) {
@@ -118,58 +90,281 @@ __DEVICE__ float s_curve_dctl(float x, float c) {
 }
 
 // -----------------------------------------------------------------------------
+// Camera Log Decoders (All 17 Profiles)
+// -----------------------------------------------------------------------------
+
+__DEVICE__ float decode_apple_log_dctl(float P) {
+    const float R0 = -0.05641088f;
+    const float Rt = 0.01f;
+    const float c = 47.28711236f;
+    const float beta = 0.00964052f;
+    const float gamma = 0.08550479f;
+    const float delta = 0.69336945f;
+    const float Pt = c * ((Rt - R0) * (Rt - R0));
+    if (P >= Pt) {
+        return _powf(2.0f, (P - delta) / gamma) - beta;
+    } else if (P >= 0.0f) {
+        return _sqrtf(_fmaxf(0.0f, P / c)) + R0;
+    }
+    return R0;
+}
+
+__DEVICE__ float decode_sony_slog3_dctl(float s) {
+    if (s >= 171.21029f / 1023.0f) {
+        return _powf(10.0f, (s * 1023.0f - 420.0f) / 261.5f) * 0.19f - 0.01f;
+    }
+    return (s * 1023.0f - 95.0f) * 0.18f / 87.25f / 1.12f;
+}
+
+__DEVICE__ float decode_sony_slog2_dctl(float s) {
+    if (s <= 0.03000122f) {
+        return _fmaxf(0.0f, (s - 0.03000122f) / 3.5388127f);
+    }
+    return (_powf(10.0f, ((s - 0.03000122f) / 0.4326962f)) - 1.0f) / 219.0f * 155.0f / 100.0f;
+}
+
+__DEVICE__ float decode_canon_clog_dctl(float c) {
+    if (c > 0.0730597f) {
+        return (_powf(10.0f, (c - 0.0730597f) / 0.529136f) - 1.0f) * 0.18f / 8.0f;
+    }
+    return (c - 0.0730597f) * 0.18f / (8.0f * 0.529136f * 2.302585f);
+}
+
+__DEVICE__ float decode_canon_clog2_dctl(float c) {
+    if (c >= 0.06286f) {
+        return (_powf(10.0f, (c - 0.06286f) / 0.24136f) - 1.0f) * 0.18f / 87.0f;
+    }
+    return (c - 0.06286f) * 0.18f / (87.0f * 0.24136f * 2.302585f);
+}
+
+__DEVICE__ float decode_canon_clog3_dctl(float c) {
+    if (c >= 0.0730597f) {
+        return (_powf(10.0f, (c - 0.0730597f) / 0.38048f) - 1.0f) * 0.18f / 31.0f;
+    }
+    return (c - 0.0730597f) * 0.18f / (31.0f * 0.38048f * 2.302585f);
+}
+
+__DEVICE__ float decode_vlog_dctl(float v) {
+    if (v < 0.181f) return (v - 0.125f) / 5.6f;
+    return _powf(10.0f, (v - 0.598206f) / 0.241514f) - 0.0075f;
+}
+
+__DEVICE__ float decode_bmd_gen5_dctl(float bmd) {
+    if (bmd <= 0.0844f) {
+        return _fmaxf(0.0f, (bmd - 0.05f) / 4.5f);
+    }
+    return _powf(2.0f, (bmd - 0.5f) / 0.09f) * 0.18f;
+}
+
+__DEVICE__ float decode_bmd_gen4_dctl(float bmd) {
+    if (bmd <= 0.0844f) {
+        return _fmaxf(0.0f, (bmd - 0.05f) / 4.5f);
+    }
+    return _powf(2.0f, (bmd - 0.52f) / 0.095f) * 0.18f;
+}
+
+__DEVICE__ float decode_fuji_flog_dctl(float flog) {
+    if (flog >= 0.1005377f) {
+        return _powf(10.0f, (flog - 0.790453f) / 0.344676f) / 0.555556f - 0.009468f;
+    }
+    return (flog - 0.092864f) / 8.735631f;
+}
+
+__DEVICE__ float decode_fuji_flog2_dctl(float flog) {
+    if (flog >= 0.1006866f) {
+        return _powf(10.0f, (flog - 0.384316f) / 0.245281f) / 5.555556f - 0.064829f;
+    }
+    return (flog - 0.092864f) / 8.799461f;
+}
+
+__DEVICE__ float decode_dji_dlog_dctl(float dlog) {
+    if (dlog <= 0.14f) {
+        return (dlog - 0.0929f) / 6.025f;
+    }
+    return (_powf(10.0f, (dlog - 0.398764f) / 0.2263f) - 1.0f) / 15.0f;
+}
+
+__DEVICE__ float decode_dji_dlog_m_dctl(float dlog) {
+    if (dlog <= 0.15f) {
+        return _fmaxf(0.0f, (dlog - 0.08f) / 5.5f);
+    }
+    return _powf(10.0f, (dlog - 0.42f) / 0.26f) * 0.18f;
+}
+
+__DEVICE__ float decode_arri_logc3_dctl(float logc) {
+    const float cut = 0.010591f;
+    const float c = 0.24719f;
+    const float d = 0.385537f;
+    const float e = 8.0f;
+    const float f = 0.092809f;
+    if (logc > e * cut + f) {
+        return (_powf(10.0f, (logc - d) / c) - 0.010591f) / 0.989409f;
+    }
+    return (logc - f) / e;
+}
+
+__DEVICE__ float decode_arri_logc4_dctl(float logc) {
+    const float b = (1023.0f - 95.0f) / 1023.0f;
+    const float c = 95.0f / 1023.0f;
+    float s = (logc - c) / b;
+    if (s >= 0.0f) {
+        return (_powf(2.0f, s * 14.0f - 6.0f) - 0.015625f);
+    }
+    return s * 0.015625f;
+}
+
+__DEVICE__ float decode_red_log3g10_dctl(float red) {
+    const float a = 0.224282f;
+    const float b = 155.975327f;
+    const float c = 0.01f;
+    if (red < 0.0f) {
+        return (red / 0.01f) * c;
+    }
+    return (_powf(10.0f, red / a) - 1.0f) / b - c;
+}
+
+__DEVICE__ float decode_nikon_nlog_dctl(float nlog) {
+    if (nlog < 0.328f) {
+        return (nlog / 0.65f) * 0.018f;
+    }
+    return _powf(10.0f, (nlog - 0.616f) / 0.15f) * 0.18f;
+}
+
+// -----------------------------------------------------------------------------
 // Main Transform Function
 // -----------------------------------------------------------------------------
 
 __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p_R, float p_G, float p_B) {
     float3 rgb = make_float3(p_R, p_G, p_B);
-    float3 orig = rgb;
+
+    // Gamut conversion matrices to Rec.709
+    const float m_2020[3][3] = {
+        { 1.6604910f, -0.5876411f, -0.0728499f },
+        {-0.1245505f,  1.1328999f, -0.0083494f },
+        {-0.0181508f, -0.1005789f,  1.1187297f }
+    };
+    const float m_sony[3][3] = {
+        { 1.599434f, -0.521503f, -0.077931f },
+        {-0.201484f,  1.305260f, -0.103776f },
+        {-0.016616f, -0.154098f,  1.170714f }
+    };
+    const float m_canon[3][3] = {
+        { 1.7058f, -0.6242f, -0.0816f },
+        {-0.1197f,  1.1578f, -0.0381f },
+        {-0.0234f, -0.1244f,  1.1478f }
+    };
+    const float m_vlog[3][3] = {
+        { 1.806576f, -0.695697f, -0.110879f },
+        {-0.170090f,  1.305954f, -0.135864f },
+        {-0.025206f, -0.154465f,  1.179671f }
+    };
+    const float m_bmd5[3][3] = {
+        { 1.7124f, -0.6053f, -0.1071f },
+        {-0.1448f,  1.2361f, -0.0913f },
+        {-0.0199f, -0.1189f,  1.1388f }
+    };
+    const float m_fgamut[3][3] = {
+        { 1.6508f, -0.5694f, -0.0814f },
+        {-0.1352f,  1.1812f, -0.0460f },
+        {-0.0215f, -0.1211f,  1.1426f }
+    };
+    const float m_awg[3][3] = {
+        { 1.6175f, -0.5373f, -0.0802f },
+        {-0.0706f,  1.1346f, -0.0640f },
+        {-0.0211f, -0.1570f,  1.1781f }
+    };
+    const float m_rwg[3][3] = {
+        { 1.6705f, -0.5401f, -0.1304f },
+        {-0.0988f,  1.1895f, -0.0907f },
+        {-0.0157f, -0.1114f,  1.1271f }
+    };
 
     // 1. Camera Log Decoders & Matrix Transforms
     if (p_cam_conv == 1) { // Apple iPhone Log (BT.2020)
         rgb.x = decode_apple_log_dctl(rgb.x);
         rgb.y = decode_apple_log_dctl(rgb.y);
         rgb.z = decode_apple_log_dctl(rgb.z);
-
-        const float m_2020[3][3] = {
-            { 1.6604910f, -0.5876411f, -0.0728499f },
-            {-0.1245505f,  1.1328999f, -0.0083494f },
-            {-0.0181508f, -0.1005789f,  1.1187297f }
-        };
         rgb = mat_mul(m_2020, rgb);
     } else if (p_cam_conv == 2) { // Sony S-Log3
         rgb.x = decode_sony_slog3_dctl(rgb.x);
         rgb.y = decode_sony_slog3_dctl(rgb.y);
         rgb.z = decode_sony_slog3_dctl(rgb.z);
-
-        const float m_sony[3][3] = {
-            { 1.599434f, -0.521503f, -0.077931f },
-            {-0.201484f,  1.305260f, -0.103776f },
-            {-0.016616f, -0.154098f,  1.170714f }
-        };
         rgb = mat_mul(m_sony, rgb);
+    } else if (p_cam_conv == 3) { // Sony S-Log2
+        rgb.x = decode_sony_slog2_dctl(rgb.x);
+        rgb.y = decode_sony_slog2_dctl(rgb.y);
+        rgb.z = decode_sony_slog2_dctl(rgb.z);
+        rgb = mat_mul(m_sony, rgb);
+    } else if (p_cam_conv == 4) { // Canon C-Log
+        rgb.x = decode_canon_clog_dctl(rgb.x);
+        rgb.y = decode_canon_clog_dctl(rgb.y);
+        rgb.z = decode_canon_clog_dctl(rgb.z);
+        rgb = mat_mul(m_canon, rgb);
+    } else if (p_cam_conv == 5) { // Canon C-Log2
+        rgb.x = decode_canon_clog2_dctl(rgb.x);
+        rgb.y = decode_canon_clog2_dctl(rgb.y);
+        rgb.z = decode_canon_clog2_dctl(rgb.z);
+        rgb = mat_mul(m_canon, rgb);
     } else if (p_cam_conv == 6) { // Canon C-Log3
         rgb.x = decode_clog3_dctl(rgb.x);
         rgb.y = decode_clog3_dctl(rgb.y);
         rgb.z = decode_clog3_dctl(rgb.z);
-
-        const float m_canon[3][3] = {
-            { 1.7058f, -0.6242f, -0.0816f },
-            {-0.1197f,  1.1578f, -0.0381f },
-            {-0.0234f, -0.1244f,  1.1478f }
-        };
         rgb = mat_mul(m_canon, rgb);
     } else if (p_cam_conv == 7) { // Panasonic V-Log
         rgb.x = decode_vlog_dctl(rgb.x);
         rgb.y = decode_vlog_dctl(rgb.y);
         rgb.z = decode_vlog_dctl(rgb.z);
-
-        const float m_vlog[3][3] = {
-            { 1.806576f, -0.695697f, -0.110879f },
-            {-0.170090f,  1.305954f, -0.135864f },
-            {-0.025206f, -0.154465f,  1.179671f }
-        };
         rgb = mat_mul(m_vlog, rgb);
+    } else if (p_cam_conv == 8) { // Blackmagic Film Gen 5
+        rgb.x = decode_bmd_gen5_dctl(rgb.x);
+        rgb.y = decode_bmd_gen5_dctl(rgb.y);
+        rgb.z = decode_bmd_gen5_dctl(rgb.z);
+        rgb = mat_mul(m_bmd5, rgb);
+    } else if (p_cam_conv == 9) { // Blackmagic Film Gen 4
+        rgb.x = decode_bmd_gen4_dctl(rgb.x);
+        rgb.y = decode_bmd_gen4_dctl(rgb.y);
+        rgb.z = decode_bmd_gen4_dctl(rgb.z);
+        rgb = mat_mul(m_bmd5, rgb);
+    } else if (p_cam_conv == 10) { // Fujifilm F-Log
+        rgb.x = decode_fuji_flog_dctl(rgb.x);
+        rgb.y = decode_fuji_flog_dctl(rgb.y);
+        rgb.z = decode_fuji_flog_dctl(rgb.z);
+        rgb = mat_mul(m_fgamut, rgb);
+    } else if (p_cam_conv == 11) { // Fujifilm F-Log2
+        rgb.x = decode_fuji_flog2_dctl(rgb.x);
+        rgb.y = decode_fuji_flog2_dctl(rgb.y);
+        rgb.z = decode_fuji_flog2_dctl(rgb.z);
+        rgb = mat_mul(m_fgamut, rgb);
+    } else if (p_cam_conv == 12) { // DJI D-Log
+        rgb.x = decode_dji_dlog_dctl(rgb.x);
+        rgb.y = decode_dji_dlog_dctl(rgb.y);
+        rgb.z = decode_dji_dlog_dctl(rgb.z);
+        rgb = mat_mul(m_2020, rgb);
+    } else if (p_cam_conv == 13) { // DJI D-Log M
+        rgb.x = decode_dji_dlog_m_dctl(rgb.x);
+        rgb.y = decode_dji_dlog_m_dctl(rgb.y);
+        rgb.z = decode_dji_dlog_m_dctl(rgb.z);
+        rgb = mat_mul(m_2020, rgb);
+    } else if (p_cam_conv == 14) { // ARRI LogC3
+        rgb.x = decode_arri_logc3_dctl(rgb.x);
+        rgb.y = decode_arri_logc3_dctl(rgb.y);
+        rgb.z = decode_arri_logc3_dctl(rgb.z);
+        rgb = mat_mul(m_awg, rgb);
+    } else if (p_cam_conv == 15) { // ARRI LogC4
+        rgb.x = decode_arri_logc4_dctl(rgb.x);
+        rgb.y = decode_arri_logc4_dctl(rgb.y);
+        rgb.z = decode_arri_logc4_dctl(rgb.z);
+        rgb = mat_mul(m_awg, rgb);
+    } else if (p_cam_conv == 16) { // RED Log3G10
+        rgb.x = decode_red_log3g10_dctl(rgb.x);
+        rgb.y = decode_red_log3g10_dctl(rgb.y);
+        rgb.z = decode_red_log3g10_dctl(rgb.z);
+        rgb = mat_mul(m_rwg, rgb);
+    } else if (p_cam_conv == 17) { // Nikon N-Log
+        rgb.x = decode_nikon_nlog_dctl(rgb.x);
+        rgb.y = decode_nikon_nlog_dctl(rgb.y);
+        rgb.z = decode_nikon_nlog_dctl(rgb.z);
+        rgb = mat_mul(m_2020, rgb);
     }
 
     // Output Gamma (Rec.709) with Luminance-Preserving Filmic Shoulder Tone Mapping
@@ -202,8 +397,11 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         rgb.z = (rgb.z > 0.0f) ? _powf(dctl_clamp(rgb.z, 0.0f, 1.0f), gammaPower) : 0.0f;
     }
 
+    // Save normalized base for skin protection and references
+    float3 baseNorm = rgb;
+
     // 2. Basic Adjustments
-    bool doBasic = p_basic_enable || (p_exposure != 0.0f || p_temp != 0.0f || p_tint != 0.0f || p_contrast != 1.0f || p_saturation != 1.0f || p_highlights != 0.0f || p_fade != 0.0f || p_colour_richness != 0.0f || p_bleach_bypass != 0.0f);
+    bool doBasic = p_basic_enable && (p_exposure != 0.0f || p_temp != 0.0f || p_tint != 0.0f || p_contrast != 1.0f || p_saturation != 1.0f || p_highlights != 0.0f || p_fade != 0.0f || p_colour_richness != 0.0f || p_bleach_bypass != 0.0f);
     if (doBasic) {
         // Exposure
         if (p_exposure != 0.0f) {
@@ -254,7 +452,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
     }
 
     // 3. Black & White Point
-    bool doBW = p_bw_enable || (p_black_point != 0.0f || p_white_point != 0.0f);
+    bool doBW = p_bw_enable && (p_black_point != 0.0f || p_white_point != 0.0f);
     if (doBW) {
         float bp = (p_black_point / 100.0f) * 0.15f;
         float wp = 1.0f + (p_white_point / 100.0f) * 0.15f;
@@ -312,39 +510,67 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         rgb.z = (1.0f - p_look_intensity) * rgb.z + p_look_intensity * look.z;
     }
 
-    // 5. Finishing Tones
-    bool doFin = p_fin_enable || (p_fin_profile > 0 && p_fin_intensity > 0.0f);
-    if (doFin && p_fin_intensity > 0.0f) {
+    // 5. Finishing Tones (All 13 Profiles)
+    bool doFin = p_fin_enable && (p_fin_profile > 0 && p_fin_intensity > 0.0f);
+    if (doFin) {
         float luma = 0.2126f * rgb.x + 0.7152f * rgb.y + 0.0722f * rgb.z;
         float hWeight = _powf(luma, 1.8f) * p_fin_intensity;
         float sWeight = _powf(1.0f - luma, 1.8f) * p_fin_intensity;
 
-        if (p_fin_profile == 0) { // Hollywood Glow
+        if (p_fin_profile == 1) { // 01 Hollywood Glow
             rgb.x += hWeight * 0.04f;
             rgb.y += hWeight * 0.02f;
-        } else if (p_fin_profile == 1) { // Gold Mist
+        } else if (p_fin_profile == 2) { // 02 Gold Mist
             rgb.x += hWeight * 0.045f;
             rgb.y += hWeight * 0.030f;
             rgb.z -= hWeight * 0.020f;
-        } else if (p_fin_profile == 2) { // Deep Teal & Orange
-            rgb.x += hWeight * 0.035f - sWeight * 0.025f;
-            rgb.z += sWeight * 0.05f - hWeight * 0.035f;
-        } else if (p_fin_profile == 3) { // Vintage Print Kodak 2383
+        } else if (p_fin_profile == 3) { // 03 Deep Teal & Orange
+            rgb.x += hWeight * 0.04f - sWeight * 0.03f;
+            rgb.z += sWeight * 0.05f - hWeight * 0.04f;
+        } else if (p_fin_profile == 4) { // 04 Vintage Print Kodak 2383
             rgb.x = s_curve_dctl(dctl_clamp(rgb.x, 0.0f, 1.0f), 1.08f) + hWeight * 0.02f;
             rgb.y = s_curve_dctl(dctl_clamp(rgb.y, 0.0f, 1.0f), 1.06f);
             rgb.z = s_curve_dctl(dctl_clamp(rgb.z, 0.0f, 1.0f), 1.04f) + sWeight * 0.03f;
-        } else if (p_fin_profile == 4) { // Pastel Dream
-            rgb.x = 0.06f + 0.90f * rgb.x;
-            rgb.y = 0.06f + 0.90f * rgb.y;
-            rgb.z = 0.07f + 0.88f * rgb.z;
-        } else if (p_fin_profile == 5) { // Nordic Cold Grade
+        } else if (p_fin_profile == 5) { // 05 Pastel Dream
+            rgb.x = 0.06f * p_fin_intensity + (1.0f - 0.10f * p_fin_intensity) * rgb.x;
+            rgb.y = 0.06f * p_fin_intensity + (1.0f - 0.10f * p_fin_intensity) * rgb.y;
+            rgb.z = 0.07f * p_fin_intensity + (1.0f - 0.12f * p_fin_intensity) * rgb.z;
+        } else if (p_fin_profile == 6) { // 06 Fuji Film Stock 3510
+            rgb.y += 0.02f * _powf(luma, 1.4f) * p_fin_intensity;
+            rgb.z += 0.03f * sWeight;
+        } else if (p_fin_profile == 7) { // 07 Silverscreen Mono
+            float monoLuma = luma;
+            rgb.x = (1.0f - p_fin_intensity) * rgb.x + p_fin_intensity * monoLuma;
+            rgb.y = (1.0f - p_fin_intensity) * rgb.y + p_fin_intensity * monoLuma;
+            rgb.z = (1.0f - p_fin_intensity) * rgb.z + p_fin_intensity * monoLuma;
+        } else if (p_fin_profile == 8) { // 08 High Fashion Editorial
+            rgb.x += 0.03f * (rgb.x - luma) * p_fin_intensity;
+            rgb.y += 0.03f * (rgb.y - luma) * p_fin_intensity;
+            rgb.z += 0.03f * (rgb.z - luma) * p_fin_intensity;
+        } else if (p_fin_profile == 9) { // 09 Nordic Cold Grade
             rgb.z += sWeight * 0.04f;
             rgb.x -= sWeight * 0.02f;
+        } else if (p_fin_profile == 10) { // 10 Desert Sun Warmth
+            rgb.x += 0.05f * _powf(luma, 1.4f) * p_fin_intensity;
+            rgb.y += 0.025f * _powf(luma, 1.4f) * p_fin_intensity;
+        } else if (p_fin_profile == 11) { // 11 Moody Shadow Balance
+            rgb.x = s_curve_dctl(dctl_clamp(rgb.x, 0.0f, 1.0f), 1.0f + 0.12f * p_fin_intensity);
+            rgb.y = s_curve_dctl(dctl_clamp(rgb.y, 0.0f, 1.0f), 1.0f + 0.12f * p_fin_intensity);
+            rgb.z = s_curve_dctl(dctl_clamp(rgb.z, 0.0f, 1.0f), 1.0f + 0.12f * p_fin_intensity);
+        } else if (p_fin_profile == 12) { // 12 Clean Commercial Pop
+            rgb.x = luma + (1.0f + 0.15f * p_fin_intensity) * (rgb.x - luma);
+            rgb.y = luma + (1.0f + 0.15f * p_fin_intensity) * (rgb.y - luma);
+            rgb.z = luma + (1.0f + 0.15f * p_fin_intensity) * (rgb.z - luma);
+        } else if (p_fin_profile == 13) { // 13 Cinematic Soft Rolloff
+            float rollGain = 0.15f * p_fin_intensity;
+            rgb.x = rgb.x / (1.0f + rgb.x * rollGain);
+            rgb.y = rgb.y / (1.0f + rgb.y * rollGain);
+            rgb.z = rgb.z / (1.0f + rgb.z * rollGain);
         }
     }
 
     // 6. Split Toning
-    bool doSplit = p_split_enable || (p_split_high_sat > 0.0f || p_split_shadow_sat > 0.0f);
+    bool doSplit = p_split_enable && (p_split_high_sat > 0.0f || p_split_shadow_sat > 0.0f);
     if (doSplit) {
         float luma = 0.2126f * rgb.x + 0.7152f * rgb.y + 0.0722f * rgb.z;
         float pivot = 0.5f + (p_split_balance / 100.0f) * 0.35f;
@@ -355,30 +581,90 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         rgb.z += (sWeight * (p_split_shadow_sat / 100.0f) * 0.05f) - (hWeight * (p_split_high_sat / 100.0f) * 0.03f);
     }
 
-    // 7. Skin Tones Protection
-    bool doSkin = p_skin_enable || (p_skin_protect > 0.0f || p_skin_shift != 0.0f);
-    if (doSkin && p_skin_protect > 0.0f) {
-        // Skin vector detection (I-line)
-        float y_val = 0.299f * orig.x + 0.587f * orig.y + 0.114f * orig.z;
-        float u_val = -0.147f * orig.x - 0.289f * orig.y + 0.436f * orig.z;
-        float v_val = 0.615f * orig.x - 0.515f * orig.y - 0.100f * orig.z;
+    // 7. Skin Tones Protection & Hue Shift
+    bool doSkin = p_skin_enable && (p_skin_protect > 0.0f || p_skin_shift != 0.0f);
+    if (doSkin) {
+        float y_val = 0.299f * baseNorm.x + 0.587f * baseNorm.y + 0.114f * baseNorm.z;
+        float u_val = -0.147f * baseNorm.x - 0.289f * baseNorm.y + 0.436f * baseNorm.z;
+        float v_val = 0.615f * baseNorm.x - 0.515f * baseNorm.y - 0.100f * baseNorm.z;
 
-        // Angle around ~123 degrees
         float angle = _atan2f(v_val, u_val) * 57.29578f;
         if (angle < 0.0f) angle += 360.0f;
         float angleDiff = _fabs(angle - 123.0f);
         if (angleDiff > 180.0f) angleDiff = 360.0f - angleDiff;
 
         float skinMask = _fmaxf(0.0f, 1.0f - angleDiff / 25.0f);
-        float pMix = skinMask * (p_skin_protect / 100.0f);
-        rgb.x = (1.0f - pMix) * rgb.x + pMix * orig.x;
-        rgb.y = (1.0f - pMix) * rgb.y + pMix * orig.y;
-        rgb.z = (1.0f - pMix) * rgb.z + pMix * orig.z;
+
+        // Skin Hue Shift
+        if (skinMask > 0.01f && p_skin_shift != 0.0f) {
+            float shiftRad = p_skin_shift * (3.14159265f / 180.0f) * skinMask;
+            float cosS = _cosf(shiftRad);
+            float sinS = _sinf(shiftRad);
+            float newU = u_val * cosS - v_val * sinS;
+            float newV = u_val * sinS + v_val * cosS;
+            rgb.x = y_val + 1.13983f * newV;
+            rgb.y = y_val - 0.39465f * newU - 0.58060f * newV;
+            rgb.z = y_val + 2.03211f * newU;
+        }
+
+        // Skin Tone Protection Blend back to Normalized Base
+        if (skinMask > 0.01f && p_skin_protect > 0.0f) {
+            float pMix = skinMask * (p_skin_protect / 100.0f);
+            rgb.x = (1.0f - pMix) * rgb.x + pMix * baseNorm.x;
+            rgb.y = (1.0f - pMix) * rgb.y + pMix * baseNorm.y;
+            rgb.z = (1.0f - pMix) * rgb.z + pMix * baseNorm.z;
+        }
     }
 
-    // 8. Film Grain Simulation
-    bool doGrain = p_grain_enable || (p_grain_amount > 0.0f);
-    if (doGrain && p_grain_amount > 0.0f) {
+    // 8. Color Punch
+    bool doPunch = p_punch_enable && (p_red_boost != 0.0f || p_green_boost != 0.0f || p_blue_boost != 0.0f || p_cyan_boost != 0.0f || p_mag_boost != 0.0f || p_yel_boost != 0.0f);
+    if (doPunch) {
+        float maxVal = _fmaxf(rgb.x, _fmaxf(rgb.y, rgb.z));
+        float minVal = _fminf(rgb.x, _fminf(rgb.y, rgb.z));
+        float delta = maxVal - minVal;
+        if (delta > 0.02f) {
+            float h = 0.0f;
+            if (maxVal == rgb.x) {
+                h = 60.0f * ((rgb.y - rgb.z) / delta);
+                if (h < 0.0f) h += 360.0f;
+            } else if (maxVal == rgb.y) {
+                h = 120.0f + 60.0f * ((rgb.z - rgb.x) / delta);
+            } else {
+                h = 240.0f + 60.0f * ((rgb.x - rgb.y) / delta);
+            }
+
+            float dR = _fabs(h - 0.0f);   if (dR > 180.0f) dR = 360.0f - dR;
+            float wR = _fmaxf(0.0f, 1.0f - dR / 45.0f);
+
+            float dY = _fabs(h - 60.0f);  if (dY > 180.0f) dY = 360.0f - dY;
+            float wY = _fmaxf(0.0f, 1.0f - dY / 45.0f);
+
+            float dG = _fabs(h - 120.0f); if (dG > 180.0f) dG = 360.0f - dG;
+            float wG = _fmaxf(0.0f, 1.0f - dG / 45.0f);
+
+            float dC = _fabs(h - 180.0f); if (dC > 180.0f) dC = 360.0f - dC;
+            float wC = _fmaxf(0.0f, 1.0f - dC / 45.0f);
+
+            float dB = _fabs(h - 240.0f); if (dB > 180.0f) dB = 360.0f - dB;
+            float wB = _fmaxf(0.0f, 1.0f - dB / 45.0f);
+
+            float dM = _fabs(h - 300.0f); if (dM > 180.0f) dM = 360.0f - dM;
+            float wM = _fmaxf(0.0f, 1.0f - dM / 45.0f);
+
+            float boost = (wR * p_red_boost + wY * p_yel_boost + wG * p_green_boost +
+                           wC * p_cyan_boost + wB * p_blue_boost + wM * p_mag_boost) / 100.0f;
+
+            float luma = 0.2126f * rgb.x + 0.7152f * rgb.y + 0.0722f * rgb.z;
+            float satScale = _fmaxf(0.0f, 1.0f + boost);
+            rgb.x = luma + satScale * (rgb.x - luma);
+            rgb.y = luma + satScale * (rgb.y - luma);
+            rgb.z = luma + satScale * (rgb.z - luma);
+        }
+    }
+
+    // 9. Film Grain Simulation
+    bool doGrain = p_grain_enable && (p_grain_amount > 0.0f);
+    if (doGrain) {
         float luma = 0.2126f * rgb.x + 0.7152f * rgb.y + 0.0722f * rgb.z;
         float midZone = 4.0f * luma * (1.0f - luma);
         float noise = (_sinf((float)p_X * 12.9898f + (float)p_Y * 78.233f) * 43758.5453f);
@@ -387,9 +673,9 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         rgb.x += grain; rgb.y += grain; rgb.z += grain;
     }
 
-    // 9. Halation
-    bool doHalo = p_halo_enable || (p_halo_amount > 0.0f);
-    if (doHalo && p_halo_amount > 0.0f) {
+    // 10. Halation
+    bool doHalo = p_halo_enable && (p_halo_amount > 0.0f);
+    if (doHalo) {
         float luma = 0.2126f * rgb.x + 0.7152f * rgb.y + 0.0722f * rgb.z;
         if (luma > 0.82f) {
             float excess = (luma - 0.82f) / 0.18f;
@@ -399,9 +685,9 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         }
     }
 
-    // 10. Advanced Vignette
-    bool doVig = p_vig_enable || (p_vig_amount != 0.0f);
-    if (doVig && p_vig_amount != 0.0f) {
+    // 11. Advanced Vignette
+    bool doVig = p_vig_enable && (p_vig_amount != 0.0f);
+    if (doVig) {
         float nx = (float)p_X / (float)p_Width - 0.5f;
         float ny = (float)p_Y / (float)p_Height - 0.5f;
         float dist = _sqrtf(nx * nx + ny * ny);

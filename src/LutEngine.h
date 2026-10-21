@@ -44,10 +44,12 @@ public:
     static LutManager& Instance();
 
     void Initialize(const std::string& resourcesDir);
+    std::shared_ptr<Lut3D> GetConversionLut(int convIndex, int outGamma = 0);
     std::shared_ptr<Lut3D> GetCreativeLut(int lutIndex);
     std::shared_ptr<Lut3D> GetCreativeLut(int packIndex, int lutIndex);
     std::shared_ptr<Lut3D> GetFinishingLut(int profileIndex);
     std::shared_ptr<Lut3D> LoadCustomLut(const std::string& filepath);
+    std::string GetNextCustomLutPath(const std::string& currentPath, int direction);
 
     // Procedural Fallback & Real-Time Look Emulation
     RGBColor ProceduralCreativeGrade(const RGBColor& in, int lutIndex) const;
@@ -63,6 +65,7 @@ private:
     std::string m_baseDir;
     std::vector<std::string> m_creativeNames;
     std::vector<std::string> m_finishingNames;
+    std::unordered_map<int, std::shared_ptr<Lut3D>> m_conversionCache;
     std::unordered_map<int, std::shared_ptr<Lut3D>> m_creativeCache;
     std::unordered_map<int, std::shared_ptr<Lut3D>> m_finishingCache;
     std::shared_ptr<Lut3D> m_customLut;

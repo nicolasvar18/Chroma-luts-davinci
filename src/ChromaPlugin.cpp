@@ -5,6 +5,17 @@
 #include <algorithm>
 #include <cmath>
 
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <commdlg.h>
+#endif
+
 static OfxHost *gHost = nullptr;
 static OfxPropertySuiteV1 *gPropSuite = nullptr;
 static OfxParameterSuiteV1 *gParamSuite = nullptr;
@@ -58,8 +69,10 @@ struct RenderArgs {
     OfxTime time;
 
     // Fast-path cached LUT pointers
+    Chroma::Lut3D *convLutPtr;
     Chroma::Lut3D *creatLut;
     Chroma::Lut3D *finLut;
+    Chroma::Lut3D *customLut;
 
     // Snapshot parameters
     int convLut;
@@ -101,6 +114,7 @@ struct RenderArgs {
     bool haloEnable;
     int haloPreset;
     float haloThresh, haloSpread, haloSmooth, haloInner, haloInt;
+    float customInt;
 
     // Precomputed module active flags
     bool doBasic;
@@ -113,6 +127,7 @@ struct RenderArgs {
     bool doVig;
     bool doGrain;
     bool doHalo;
+    bool doCustom;
 };
 
 // ---------------------------------------------------------------------
@@ -138,6 +153,7 @@ static void MultiThreadRender(unsigned int threadIndex, unsigned int threadMax, 
 
     Chroma::Lut3D *creatLut = args->creatLut;
     Chroma::Lut3D *finLut = args->finLut;
+    Chroma::Lut3D *customLutPtr = args->customLut;
 
     for (int y = startY; y < endY; ++y) {
         float *dstPixel = args->dstData + y * rowStrideFloats + xMin * channels;
@@ -154,8 +170,15 @@ static void MultiThreadRender(unsigned int threadIndex, unsigned int threadMax, 
 
             // 1. Camera Log Conversion (Apple Log, Sony, Canon, BMD, ARRI, etc.)
             if (args->convLut > 0) {
-                pixel = Chroma::ConvertCameraLogToRec709(pixel, args->convLut, args->convOut);
+                if (args->convLutPtr) {
+                    pixel = args->convLutPtr->SampleTetrahedral(pixel.r, pixel.g, pixel.b);
+                } else {
+                    pixel = Chroma::ConvertCameraLogToRec709(pixel, args->convLut, args->convOut);
+                }
             }
+
+            // Reference base after camera conversion (used for skin tone protection)
+            Chroma::RGBColor normalizedBase = pixel;
 
             // 2. Basic Adjustments
             if (args->doBasic) {
@@ -183,6 +206,15 @@ static void MultiThreadRender(unsigned int threadIndex, unsigned int threadMax, 
                 pixel.b = (1.0f - blend) * pixel.b + blend * crPixel.b;
             }
 
+            // 4b. Custom LUT (3D LUT Tetrahedral Interpolation)
+            if (args->doCustom && customLutPtr) {
+                Chroma::RGBColor custPixel = customLutPtr->SampleTetrahedral(pixel.r, pixel.g, pixel.b);
+                float cBlend = Chroma::clampf(args->customInt / 100.0f);
+                pixel.r = (1.0f - cBlend) * pixel.r + cBlend * custPixel.r;
+                pixel.g = (1.0f - cBlend) * pixel.g + cBlend * custPixel.g;
+                pixel.b = (1.0f - cBlend) * pixel.b + cBlend * custPixel.b;
+            }
+
             // 5. Finishing Tones (3D LUT Tetrahedral Interpolation)
             if (args->doFinishing && finLut) {
                 Chroma::RGBColor finPixel = finLut->SampleTetrahedral(pixel.r, pixel.g, pixel.b);
@@ -205,7 +237,7 @@ static void MultiThreadRender(unsigned int threadIndex, unsigned int threadMax, 
             // 7. Skin Tones
             if (args->doSkin) {
                 pixel = Chroma::ApplySkinToneProtection(
-                    origPixel, pixel,
+                    normalizedBase, pixel,
                     args->skinProtect, args->skinHueShift, args->skinSmooth, args->skinInt
                 );
             }
@@ -490,6 +522,7 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     gParamSuite->paramDefine(paramSet, kOfxParamTypeBoolean, kParamFinishingEnable, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Enable");
     gPropSuite->propSetString(pProps, kOfxParamPropParent, 0, kParamGroupFinishing);
+    gPropSuite->propSetInt(pProps, kOfxParamPropDefault, 0, 1);
 
     gParamSuite->paramDefine(paramSet, kOfxParamTypeChoice, kParamFinishingProfile, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Profile");
@@ -511,6 +544,7 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     gParamSuite->paramDefine(paramSet, kOfxParamTypeBoolean, kParamSplitEnable, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Enable");
     gPropSuite->propSetString(pProps, kOfxParamPropParent, 0, kParamGroupSplit);
+    gPropSuite->propSetInt(pProps, kOfxParamPropDefault, 0, 1);
 
     defSlider(kParamSplitHighHue, "Highlight Hue", kParamGroupSplit, 40.0, 0.0, 360.0);
     defSlider(kParamSplitHighSat, "Highlight Saturation", kParamGroupSplit, 0.0, 0.0, 100.0);
@@ -529,6 +563,7 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     gParamSuite->paramDefine(paramSet, kOfxParamTypeBoolean, kParamSkinEnable, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Enable");
     gPropSuite->propSetString(pProps, kOfxParamPropParent, 0, kParamGroupSkin);
+    gPropSuite->propSetInt(pProps, kOfxParamPropDefault, 0, 1);
 
     gParamSuite->paramDefine(paramSet, kOfxParamTypeChoice, kParamSkinPreset, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Skin Preset");
@@ -539,7 +574,7 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     gPropSuite->propSetString(pProps, kOfxParamPropChoiceOption, 3, "Deep Tone");
     gPropSuite->propSetString(pProps, kOfxParamPropChoiceOption, 4, "Rose Tint");
 
-    defSlider(kParamSkinProtection, "Skin Protection", kParamGroupSkin, 50.0, 0.0, 100.0);
+    defSlider(kParamSkinProtection, "Skin Protection", kParamGroupSkin, 0.0, 0.0, 100.0);
     defSlider(kParamSkinHueShift, "Skin Hue Shift", kParamGroupSkin, 0.0, -50.0, 50.0);
     defSlider(kParamSkinSmoothness, "Skin Smoothness", kParamGroupSkin, 0.0, 0.0, 100.0);
     defSlider(kParamSkinIntensity, "Intensity", kParamGroupSkin, 100.0, 0.0, 100.0);
@@ -554,6 +589,7 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     gParamSuite->paramDefine(paramSet, kOfxParamTypeBoolean, kParamPunchEnable, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Enable");
     gPropSuite->propSetString(pProps, kOfxParamPropParent, 0, kParamGroupPunch);
+    gPropSuite->propSetInt(pProps, kOfxParamPropDefault, 0, 1);
 
     gParamSuite->paramDefine(paramSet, kOfxParamTypeChoice, kParamPunchPreset, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Preset");
@@ -583,6 +619,7 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     gParamSuite->paramDefine(paramSet, kOfxParamTypeBoolean, kParamVigEnable, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Enable");
     gPropSuite->propSetString(pProps, kOfxParamPropParent, 0, kParamGroupVig);
+    gPropSuite->propSetInt(pProps, kOfxParamPropDefault, 0, 1);
 
     defSlider(kParamVigAmount, "Amount", kParamGroupVig, 0.0, -100.0, 100.0);
     defSlider(kParamVigSize, "Size", kParamGroupVig, 1.0, 0.0, 2.0);
@@ -601,6 +638,7 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     gParamSuite->paramDefine(paramSet, kOfxParamTypeBoolean, kParamGrainEnable, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Enable");
     gPropSuite->propSetString(pProps, kOfxParamPropParent, 0, kParamGroupGrain);
+    gPropSuite->propSetInt(pProps, kOfxParamPropDefault, 0, 1);
 
     gParamSuite->paramDefine(paramSet, kOfxParamTypeChoice, kParamGrainPreset, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Preset");
@@ -618,7 +656,7 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     defSlider(kParamGrainShadows, "Shadows", kParamGroupGrain, 25.0, 0.0, 100.0);
     defSlider(kParamGrainMidtones, "Midtones", kParamGroupGrain, 80.0, 0.0, 100.0);
     defSlider(kParamGrainHighlights, "Highlights", kParamGroupGrain, 30.0, 0.0, 100.0);
-    defSlider(kParamGrainIntensity, "Intensity", kParamGroupGrain, 50.0, 0.0, 100.0);
+    defSlider(kParamGrainIntensity, "Intensity", kParamGroupGrain, 0.0, 0.0, 100.0);
 
     // -----------------------------------------------------------------
     // Group: Halation
@@ -630,6 +668,7 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     gParamSuite->paramDefine(paramSet, kOfxParamTypeBoolean, kParamHaloEnable, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Enable");
     gPropSuite->propSetString(pProps, kOfxParamPropParent, 0, kParamGroupHalo);
+    gPropSuite->propSetInt(pProps, kOfxParamPropDefault, 0, 1);
 
     gParamSuite->paramDefine(paramSet, kOfxParamTypeChoice, kParamHaloPreset, &pProps);
     gPropSuite->propSetString(pProps, kOfxPropLabel, 0, "Preset");
@@ -643,7 +682,7 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     defSlider(kParamHaloSpread, "Spread", kParamGroupHalo, 5.0, 1.0, 20.0);
     defSlider(kParamHaloSmoothness, "Smoothness", kParamGroupHalo, 50.0, 0.0, 100.0);
     defSlider(kParamHaloInnerGlow, "Inner Glow", kParamGroupHalo, 50.0, 0.0, 100.0);
-    defSlider(kParamHaloIntensity, "Intensity", kParamGroupHalo, 50.0, 0.0, 100.0);
+    defSlider(kParamHaloIntensity, "Intensity", kParamGroupHalo, 0.0, 0.0, 100.0);
 
     return kOfxStatOK;
 }
@@ -683,6 +722,9 @@ static OfxStatus ActionCreateInstance(OfxImageEffectHandle effect) {
     gParamSuite->paramGetHandle(inst->paramSet, kParamWhitePoint, &inst->pWP, nullptr);
     gParamSuite->paramGetHandle(inst->paramSet, kParamColorMode, &inst->pColorMode, nullptr);
     gParamSuite->paramGetHandle(inst->paramSet, kParamBWIntensity, &inst->pBWInt, nullptr);
+
+    gParamSuite->paramGetHandle(inst->paramSet, kParamCustomLutFile, &inst->pCustomFile, nullptr);
+    gParamSuite->paramGetHandle(inst->paramSet, kParamCustomIntensity, &inst->pCustomInt, nullptr);
 
     gParamSuite->paramGetHandle(inst->paramSet, kParamFinishingEnable, &inst->pFinEnable, nullptr);
     gParamSuite->paramGetHandle(inst->paramSet, kParamFinishingProfile, &inst->pFinProfile, nullptr);
@@ -771,8 +813,11 @@ static OfxStatus ActionInstanceChanged(OfxImageEffectHandle effect, OfxPropertyS
     if (std::strcmp(paramName, kParamPrevLut) == 0) {
         int currentLut = 0;
         gParamSuite->paramGetValue(inst->pCreatLut, &currentLut);
+        int maxLut = static_cast<int>(Chroma::LutManager::Instance().GetCreativeLutNames().size()) - 1;
         if (currentLut > 0) {
             gParamSuite->paramSetValue(inst->pCreatLut, currentLut - 1);
+        } else {
+            gParamSuite->paramSetValue(inst->pCreatLut, maxLut);
         }
     }
     // Handle "Next LUT" button
@@ -782,6 +827,8 @@ static OfxStatus ActionInstanceChanged(OfxImageEffectHandle effect, OfxPropertyS
         int maxLut = static_cast<int>(Chroma::LutManager::Instance().GetCreativeLutNames().size()) - 1;
         if (currentLut < maxLut) {
             gParamSuite->paramSetValue(inst->pCreatLut, currentLut + 1);
+        } else {
+            gParamSuite->paramSetValue(inst->pCreatLut, 0);
         }
     }
     // Handle "Reset Basic Adjustments"
@@ -803,6 +850,268 @@ static OfxStatus ActionInstanceChanged(OfxImageEffectHandle effect, OfxPropertyS
         gParamSuite->paramSetValue(inst->pWP, 0.0);
         gParamSuite->paramSetValue(inst->pColorMode, 0);
         gParamSuite->paramSetValue(inst->pBWInt, 100.0);
+    }
+    // Handle "Load Custom LUT" button
+    else if (std::strcmp(paramName, kParamLoadCustomLut) == 0) {
+#if defined(_WIN32)
+        char szFile[MAX_PATH] = {0};
+        OPENFILENAMEA ofn;
+        ZeroMemory(&ofn, sizeof(ofn));
+        ofn.lStructSize = sizeof(ofn);
+        ofn.hwndOwner = NULL;
+        ofn.lpstrFile = szFile;
+        ofn.nMaxFile = sizeof(szFile);
+        ofn.lpstrFilter = "3D LUT Files (*.cube)\0*.cube\0All Files (*.*)\0*.*\0";
+        ofn.nFilterIndex = 1;
+        ofn.lpstrTitle = "Select 3D LUT File (.cube)";
+        ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
+        if (GetOpenFileNameA(&ofn)) {
+            if (inst->pCustomFile) {
+                gParamSuite->paramSetValue(inst->pCustomFile, szFile);
+            }
+        }
+#endif
+        double curInt = 100.0;
+        if (inst->pCustomInt) {
+            gParamSuite->paramGetValue(inst->pCustomInt, &curInt);
+            gParamSuite->paramSetValue(inst->pCustomInt, curInt);
+        }
+    }
+    // Handle "Custom Prev LUT" button
+    else if (std::strcmp(paramName, kParamCustomPrevLut) == 0) {
+        char *currentPath = nullptr;
+        if (inst->pCustomFile) {
+            gParamSuite->paramGetValue(inst->pCustomFile, &currentPath);
+            std::string nextPath = Chroma::LutManager::Instance().GetNextCustomLutPath(currentPath ? currentPath : "", -1);
+            if (!nextPath.empty()) {
+                gParamSuite->paramSetValue(inst->pCustomFile, nextPath.c_str());
+            }
+        }
+    }
+    // Handle "Custom Next LUT" button
+    else if (std::strcmp(paramName, kParamCustomNextLut) == 0) {
+        char *currentPath = nullptr;
+        if (inst->pCustomFile) {
+            gParamSuite->paramGetValue(inst->pCustomFile, &currentPath);
+            std::string nextPath = Chroma::LutManager::Instance().GetNextCustomLutPath(currentPath ? currentPath : "", 1);
+            if (!nextPath.empty()) {
+                gParamSuite->paramSetValue(inst->pCustomFile, nextPath.c_str());
+            }
+        }
+    }
+    // Handle Custom LUT file path change
+    else if (std::strcmp(paramName, kParamCustomLutFile) == 0) {
+        double curInt = 100.0;
+        if (inst->pCustomInt) {
+            gParamSuite->paramGetValue(inst->pCustomInt, &curInt);
+            gParamSuite->paramSetValue(inst->pCustomInt, curInt);
+        }
+    }
+    // Handle BW Preset selection
+    else if (std::strcmp(paramName, kParamBWPreset) == 0) {
+        int preset = 0;
+        gParamSuite->paramGetValue(inst->pBWPreset, &preset);
+        switch (preset) {
+            case 1: // Deep Film Blacks
+                gParamSuite->paramSetValue(inst->pBP, 8.0);
+                gParamSuite->paramSetValue(inst->pWP, -2.0);
+                break;
+            case 2: // Soft Shadows
+                gParamSuite->paramSetValue(inst->pBP, 4.0);
+                gParamSuite->paramSetValue(inst->pWP, 0.0);
+                break;
+            case 3: // Super Clean Whites
+                gParamSuite->paramSetValue(inst->pBP, 0.0);
+                gParamSuite->paramSetValue(inst->pWP, 5.0);
+                break;
+            default:
+                break;
+        }
+    }
+    // Handle Skin Preset selection
+    else if (std::strcmp(paramName, kParamSkinPreset) == 0) {
+        int preset = 0;
+        gParamSuite->paramGetValue(inst->pSkinPreset, &preset);
+        switch (preset) {
+            case 0: // Natural Warmth
+                gParamSuite->paramSetValue(inst->pSkinProtect, 50.0);
+                gParamSuite->paramSetValue(inst->pSkinHueShift, 2.0);
+                gParamSuite->paramSetValue(inst->pSkinSmooth, 15.0);
+                break;
+            case 1: // Golden Glow
+                gParamSuite->paramSetValue(inst->pSkinProtect, 65.0);
+                gParamSuite->paramSetValue(inst->pSkinHueShift, 6.0);
+                gParamSuite->paramSetValue(inst->pSkinSmooth, 25.0);
+                break;
+            case 2: // Fair Skin
+                gParamSuite->paramSetValue(inst->pSkinProtect, 60.0);
+                gParamSuite->paramSetValue(inst->pSkinHueShift, -4.0);
+                gParamSuite->paramSetValue(inst->pSkinSmooth, 20.0);
+                break;
+            case 3: // Deep Tone
+                gParamSuite->paramSetValue(inst->pSkinProtect, 70.0);
+                gParamSuite->paramSetValue(inst->pSkinHueShift, 4.0);
+                gParamSuite->paramSetValue(inst->pSkinSmooth, 30.0);
+                break;
+            case 4: // Rose Tint
+                gParamSuite->paramSetValue(inst->pSkinProtect, 55.0);
+                gParamSuite->paramSetValue(inst->pSkinHueShift, -8.0);
+                gParamSuite->paramSetValue(inst->pSkinSmooth, 15.0);
+                break;
+            default:
+                break;
+        }
+    }
+    // Handle Color Punch Preset selection
+    else if (std::strcmp(paramName, kParamPunchPreset) == 0) {
+        int preset = 0;
+        gParamSuite->paramGetValue(inst->pPunchPreset, &preset);
+        switch (preset) {
+            case 1: // Vivid Punch
+                gParamSuite->paramSetValue(inst->pRedBoost, 15.0);
+                gParamSuite->paramSetValue(inst->pGreenBoost, 10.0);
+                gParamSuite->paramSetValue(inst->pBlueBoost, 12.0);
+                gParamSuite->paramSetValue(inst->pCyanBoost, -5.0);
+                gParamSuite->paramSetValue(inst->pMagBoost, 8.0);
+                gParamSuite->paramSetValue(inst->pYelBoost, 10.0);
+                break;
+            case 2: // Deep Reds
+                gParamSuite->paramSetValue(inst->pRedBoost, 25.0);
+                gParamSuite->paramSetValue(inst->pGreenBoost, -5.0);
+                gParamSuite->paramSetValue(inst->pBlueBoost, -5.0);
+                gParamSuite->paramSetValue(inst->pCyanBoost, -10.0);
+                gParamSuite->paramSetValue(inst->pMagBoost, 15.0);
+                gParamSuite->paramSetValue(inst->pYelBoost, 5.0);
+                break;
+            case 3: // Ocean Pop
+                gParamSuite->paramSetValue(inst->pRedBoost, -5.0);
+                gParamSuite->paramSetValue(inst->pGreenBoost, 5.0);
+                gParamSuite->paramSetValue(inst->pBlueBoost, 25.0);
+                gParamSuite->paramSetValue(inst->pCyanBoost, 20.0);
+                gParamSuite->paramSetValue(inst->pMagBoost, -5.0);
+                gParamSuite->paramSetValue(inst->pYelBoost, -10.0);
+                break;
+            case 4: // Foliage Boost
+                gParamSuite->paramSetValue(inst->pRedBoost, -5.0);
+                gParamSuite->paramSetValue(inst->pGreenBoost, 25.0);
+                gParamSuite->paramSetValue(inst->pBlueBoost, -5.0);
+                gParamSuite->paramSetValue(inst->pCyanBoost, 10.0);
+                gParamSuite->paramSetValue(inst->pMagBoost, -10.0);
+                gParamSuite->paramSetValue(inst->pYelBoost, 15.0);
+                break;
+            case 5: // Sunset Glow
+                gParamSuite->paramSetValue(inst->pRedBoost, 20.0);
+                gParamSuite->paramSetValue(inst->pGreenBoost, 0.0);
+                gParamSuite->paramSetValue(inst->pBlueBoost, -15.0);
+                gParamSuite->paramSetValue(inst->pCyanBoost, -20.0);
+                gParamSuite->paramSetValue(inst->pMagBoost, 10.0);
+                gParamSuite->paramSetValue(inst->pYelBoost, 25.0);
+                break;
+            default:
+                break;
+        }
+    }
+    // Handle Film Grain Preset selection
+    else if (std::strcmp(paramName, kParamGrainPreset) == 0) {
+        int preset = 0;
+        gParamSuite->paramGetValue(inst->pGrainPreset, &preset);
+        switch (preset) {
+            case 0: // 8mm Vintage
+                gParamSuite->paramSetValue(inst->pGrainSize, 3.0);
+                gParamSuite->paramSetValue(inst->pGrainRough, 70.0);
+                gParamSuite->paramSetValue(inst->pGrainShad, 40.0);
+                gParamSuite->paramSetValue(inst->pGrainMid, 90.0);
+                gParamSuite->paramSetValue(inst->pGrainHigh, 30.0);
+                gParamSuite->paramSetValue(inst->pGrainInt, 65.0);
+                break;
+            case 1: // 16mm Indie
+                gParamSuite->paramSetValue(inst->pGrainSize, 2.2);
+                gParamSuite->paramSetValue(inst->pGrainRough, 60.0);
+                gParamSuite->paramSetValue(inst->pGrainShad, 30.0);
+                gParamSuite->paramSetValue(inst->pGrainMid, 80.0);
+                gParamSuite->paramSetValue(inst->pGrainHigh, 25.0);
+                gParamSuite->paramSetValue(inst->pGrainInt, 50.0);
+                break;
+            case 2: // 35mm Fine
+                gParamSuite->paramSetValue(inst->pGrainSize, 1.4);
+                gParamSuite->paramSetValue(inst->pGrainRough, 40.0);
+                gParamSuite->paramSetValue(inst->pGrainShad, 20.0);
+                gParamSuite->paramSetValue(inst->pGrainMid, 65.0);
+                gParamSuite->paramSetValue(inst->pGrainHigh, 15.0);
+                gParamSuite->paramSetValue(inst->pGrainInt, 35.0);
+                break;
+            case 3: // 35mm Dirty
+                gParamSuite->paramSetValue(inst->pGrainSize, 1.8);
+                gParamSuite->paramSetValue(inst->pGrainRough, 75.0);
+                gParamSuite->paramSetValue(inst->pGrainShad, 50.0);
+                gParamSuite->paramSetValue(inst->pGrainMid, 85.0);
+                gParamSuite->paramSetValue(inst->pGrainHigh, 45.0);
+                gParamSuite->paramSetValue(inst->pGrainInt, 55.0);
+                break;
+            case 4: // 65mm Ultra-Clean
+                gParamSuite->paramSetValue(inst->pGrainSize, 1.0);
+                gParamSuite->paramSetValue(inst->pGrainRough, 25.0);
+                gParamSuite->paramSetValue(inst->pGrainShad, 10.0);
+                gParamSuite->paramSetValue(inst->pGrainMid, 40.0);
+                gParamSuite->paramSetValue(inst->pGrainHigh, 10.0);
+                gParamSuite->paramSetValue(inst->pGrainInt, 20.0);
+                break;
+            case 5: // Documentary Raw
+                gParamSuite->paramSetValue(inst->pGrainSize, 2.0);
+                gParamSuite->paramSetValue(inst->pGrainRough, 55.0);
+                gParamSuite->paramSetValue(inst->pGrainShad, 35.0);
+                gParamSuite->paramSetValue(inst->pGrainMid, 75.0);
+                gParamSuite->paramSetValue(inst->pGrainHigh, 30.0);
+                gParamSuite->paramSetValue(inst->pGrainInt, 45.0);
+                break;
+            case 6: // B&W Film Grain
+                gParamSuite->paramSetValue(inst->pGrainSize, 1.6);
+                gParamSuite->paramSetValue(inst->pGrainRough, 65.0);
+                gParamSuite->paramSetValue(inst->pGrainShad, 45.0);
+                gParamSuite->paramSetValue(inst->pGrainMid, 85.0);
+                gParamSuite->paramSetValue(inst->pGrainHigh, 40.0);
+                gParamSuite->paramSetValue(inst->pGrainInt, 60.0);
+                break;
+            default:
+                break;
+        }
+    }
+    // Handle Halation Preset selection
+    else if (std::strcmp(paramName, kParamHaloPreset) == 0) {
+        int preset = 0;
+        gParamSuite->paramGetValue(inst->pHaloPreset, &preset);
+        switch (preset) {
+            case 0: // Subtle 35mm
+                gParamSuite->paramSetValue(inst->pHaloThresh, 85.0);
+                gParamSuite->paramSetValue(inst->pHaloSpread, 6.0);
+                gParamSuite->paramSetValue(inst->pHaloSmooth, 60.0);
+                gParamSuite->paramSetValue(inst->pHaloInner, 40.0);
+                gParamSuite->paramSetValue(inst->pHaloInt, 30.0);
+                break;
+            case 1: // Classic Kodak 2383
+                gParamSuite->paramSetValue(inst->pHaloThresh, 80.0);
+                gParamSuite->paramSetValue(inst->pHaloSpread, 8.0);
+                gParamSuite->paramSetValue(inst->pHaloSmooth, 50.0);
+                gParamSuite->paramSetValue(inst->pHaloInner, 50.0);
+                gParamSuite->paramSetValue(inst->pHaloInt, 45.0);
+                break;
+            case 2: // 16mm Red Glow
+                gParamSuite->paramSetValue(inst->pHaloThresh, 70.0);
+                gParamSuite->paramSetValue(inst->pHaloSpread, 12.0);
+                gParamSuite->paramSetValue(inst->pHaloSmooth, 45.0);
+                gParamSuite->paramSetValue(inst->pHaloInner, 65.0);
+                gParamSuite->paramSetValue(inst->pHaloInt, 65.0);
+                break;
+            case 3: // Dream Bleed
+                gParamSuite->paramSetValue(inst->pHaloThresh, 75.0);
+                gParamSuite->paramSetValue(inst->pHaloSpread, 18.0);
+                gParamSuite->paramSetValue(inst->pHaloSmooth, 70.0);
+                gParamSuite->paramSetValue(inst->pHaloInner, 35.0);
+                gParamSuite->paramSetValue(inst->pHaloInt, 40.0);
+                break;
+            default:
+                break;
+        }
     }
 
     return kOfxStatOK;
@@ -886,11 +1195,11 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     args.colorMode = FetchParamInt(inst->pColorMode, time, 0);
     args.bwInt = static_cast<float>(FetchParamDouble(inst->pBWInt, time, 100.0));
 
-    args.finEnable = FetchParamBool(inst->pFinEnable, time, false);
+    args.finEnable = FetchParamBool(inst->pFinEnable, time, true);
     args.finProfile = FetchParamInt(inst->pFinProfile, time, 0);
     args.finInt = static_cast<float>(FetchParamDouble(inst->pFinInt, time, 100.0));
 
-    args.splitEnable = FetchParamBool(inst->pSplitEnable, time, false);
+    args.splitEnable = FetchParamBool(inst->pSplitEnable, time, true);
     args.splitHHue = static_cast<float>(FetchParamDouble(inst->pSplitHighHue, time, 40.0));
     args.splitHSat = static_cast<float>(FetchParamDouble(inst->pSplitHighSat, time, 0.0));
     args.splitSHue = static_cast<float>(FetchParamDouble(inst->pSplitShadowHue, time, 210.0));
@@ -898,14 +1207,14 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     args.splitBal = static_cast<float>(FetchParamDouble(inst->pSplitBalance, time, 0.0));
     args.splitInt = static_cast<float>(FetchParamDouble(inst->pSplitInt, time, 100.0));
 
-    args.skinEnable = FetchParamBool(inst->pSkinEnable, time, false);
+    args.skinEnable = FetchParamBool(inst->pSkinEnable, time, true);
     args.skinPreset = FetchParamInt(inst->pSkinPreset, time, 0);
     args.skinProtect = static_cast<float>(FetchParamDouble(inst->pSkinProtect, time, 0.0));
     args.skinHueShift = static_cast<float>(FetchParamDouble(inst->pSkinHueShift, time, 0.0));
     args.skinSmooth = static_cast<float>(FetchParamDouble(inst->pSkinSmooth, time, 0.0));
     args.skinInt = static_cast<float>(FetchParamDouble(inst->pSkinInt, time, 100.0));
 
-    args.punchEnable = FetchParamBool(inst->pPunchEnable, time, false);
+    args.punchEnable = FetchParamBool(inst->pPunchEnable, time, true);
     args.punchPreset = FetchParamInt(inst->pPunchPreset, time, 0);
     args.rBoost = static_cast<float>(FetchParamDouble(inst->pRedBoost, time, 0.0));
     args.gBoost = static_cast<float>(FetchParamDouble(inst->pGreenBoost, time, 0.0));
@@ -915,7 +1224,7 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     args.yBoost = static_cast<float>(FetchParamDouble(inst->pYelBoost, time, 0.0));
     args.punchInt = static_cast<float>(FetchParamDouble(inst->pPunchInt, time, 100.0));
 
-    args.vigEnable = FetchParamBool(inst->pVigEnable, time, false);
+    args.vigEnable = FetchParamBool(inst->pVigEnable, time, true);
     args.vigAmount = static_cast<float>(FetchParamDouble(inst->pVigAmount, time, 0.0));
     args.vigSize = static_cast<float>(FetchParamDouble(inst->pVigSize, time, 1.0));
     args.vigFeather = static_cast<float>(FetchParamDouble(inst->pVigFeather, time, 0.5));
@@ -923,7 +1232,7 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     args.vigCX = static_cast<float>(FetchParamDouble(inst->pVigCX, time, 0.5));
     args.vigCY = static_cast<float>(FetchParamDouble(inst->pVigCY, time, 0.5));
 
-    args.grainEnable = FetchParamBool(inst->pGrainEnable, time, false);
+    args.grainEnable = FetchParamBool(inst->pGrainEnable, time, true);
     args.grainPreset = FetchParamInt(inst->pGrainPreset, time, 0);
     args.grainSize = static_cast<float>(FetchParamDouble(inst->pGrainSize, time, 1.0));
     args.grainRough = static_cast<float>(FetchParamDouble(inst->pGrainRough, time, 50.0));
@@ -932,7 +1241,7 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     args.grainHigh = static_cast<float>(FetchParamDouble(inst->pGrainHigh, time, 30.0));
     args.grainInt = static_cast<float>(FetchParamDouble(inst->pGrainInt, time, 0.0));
 
-    args.haloEnable = FetchParamBool(inst->pHaloEnable, time, false);
+    args.haloEnable = FetchParamBool(inst->pHaloEnable, time, true);
     args.haloPreset = FetchParamInt(inst->pHaloPreset, time, 0);
     args.haloThresh = static_cast<float>(FetchParamDouble(inst->pHaloThresh, time, 80.0));
     args.haloSpread = static_cast<float>(FetchParamDouble(inst->pHaloSpread, time, 10.0));
@@ -940,14 +1249,29 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     args.haloInner = static_cast<float>(FetchParamDouble(inst->pHaloInner, time, 50.0));
     args.haloInt = static_cast<float>(FetchParamDouble(inst->pHaloInt, time, 0.0));
 
+    // Fetch Custom LUT file path and intensity
+    char *customPath = nullptr;
+    if (inst->pCustomFile && gParamSuite) {
+        gParamSuite->paramGetValue(inst->pCustomFile, &customPath);
+    }
+    args.customInt = static_cast<float>(FetchParamDouble(inst->pCustomInt, time, 100.0));
+
     // Pre-fetch 3D LUT pointers once for frame (guaranteed non-null via procedural cache)
+    if (args.convLut > 0) {
+        auto convPtr = Chroma::LutManager::Instance().GetConversionLut(args.convLut, args.convOut);
+        if (convPtr) args.convLutPtr = convPtr.get();
+    }
     if (args.creativeLut > 0 && args.lutInt > 1e-3f) {
         auto lutPtr = Chroma::LutManager::Instance().GetCreativeLut(args.creativeLut);
         if (lutPtr) args.creatLut = lutPtr.get();
     }
-    if (args.finProfile > 0 && args.finInt > 1e-3f) {
+    if (args.finEnable && args.finProfile > 0 && args.finInt > 1e-3f) {
         auto finPtr = Chroma::LutManager::Instance().GetFinishingLut(args.finProfile);
         if (finPtr) args.finLut = finPtr.get();
+    }
+    if (customPath && customPath[0] != '\0' && args.customInt > 1e-3f) {
+        auto customPtr = Chroma::LutManager::Instance().LoadCustomLut(customPath);
+        if (customPtr) args.customLut = customPtr.get();
     }
 
     // Active execution flags (Zero overhead for untouched modules, instant activation on adjustment)
@@ -962,23 +1286,24 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     args.doBW = args.bwEnable && bwAdjusted && (args.bwInt > 1e-3f);
 
     args.doCreative = (args.creativeLut > 0) && (args.lutInt > 1e-3f) && (args.creatLut != nullptr);
-    args.doFinishing = (args.finProfile > 0) && (args.finInt > 1e-3f) && (args.finLut != nullptr);
+    args.doFinishing = args.finEnable && (args.finProfile > 0) && (args.finInt > 1e-3f) && (args.finLut != nullptr);
 
     bool splitAdjusted = (args.splitHSat > 1e-4f || args.splitSSat > 1e-4f);
-    args.doSplit = (args.splitEnable || splitAdjusted) && splitAdjusted && (args.splitInt > 1e-3f);
+    args.doSplit = args.splitEnable && splitAdjusted && (args.splitInt > 1e-3f);
 
     bool skinAdjusted = (args.skinProtect > 1e-4f || std::abs(args.skinHueShift) > 1e-4f || args.skinSmooth > 1e-4f);
-    args.doSkin = (args.skinEnable || skinAdjusted) && skinAdjusted && (args.skinInt > 1e-3f);
+    args.doSkin = args.skinEnable && skinAdjusted && (args.skinInt > 1e-3f);
 
     bool punchAdjusted = (args.punchPreset > 0 || std::abs(args.rBoost) > 1e-4f ||
                           std::abs(args.gBoost) > 1e-4f || std::abs(args.bBoost) > 1e-4f ||
                           std::abs(args.cBoost) > 1e-4f || std::abs(args.mBoost) > 1e-4f ||
                           std::abs(args.yBoost) > 1e-4f);
-    args.doPunch = (args.punchEnable || punchAdjusted) && punchAdjusted && (args.punchInt > 1e-3f);
+    args.doPunch = args.punchEnable && punchAdjusted && (args.punchInt > 1e-3f);
 
-    args.doVig = (args.vigEnable || std::abs(args.vigAmount) > 1e-3f) && (std::abs(args.vigAmount) > 1e-3f);
-    args.doGrain = (args.grainEnable || args.grainPreset > 0) && (args.grainInt > 1e-3f);
-    args.doHalo = (args.haloEnable || args.haloPreset > 0) && (args.haloInt > 1e-3f);
+    args.doVig = args.vigEnable && (std::abs(args.vigAmount) > 1e-3f);
+    args.doGrain = args.grainEnable && (args.grainInt > 1e-3f);
+    args.doHalo = args.haloEnable && (args.haloInt > 1e-3f);
+    args.doCustom = (args.customLut != nullptr) && (args.customInt > 1e-3f);
 
     // Multithread render across available cores
     unsigned int nCPUs = 1;

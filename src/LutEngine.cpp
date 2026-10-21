@@ -3,6 +3,9 @@
 #include <sstream>
 #include <iostream>
 #include <cmath>
+#include <filesystem>
+#include <algorithm>
+#include <cctype>
 
 namespace Chroma {
 
@@ -10,8 +13,71 @@ Lut3D::Lut3D() : m_size(0), m_loaded(false) {}
 
 Lut3D::~Lut3D() {}
 
-bool Lut3D::LoadFromCubeFile(const std::string& filepath) {
+static inline std::string TrimQuotesAndSpaces(const std::string& s) {
+    size_t start = 0;
+    while (start < s.size() && (s[start] == ' ' || s[start] == '\t' || s[start] == '\r' || s[start] == '\n' || s[start] == '\"' || s[start] == '\'')) {
+        start++;
+    }
+    size_t end = s.size();
+    while (end > start && (s[end - 1] == ' ' || s[end - 1] == '\t' || s[end - 1] == '\r' || s[end - 1] == '\n' || s[end - 1] == '\"' || s[end - 1] == '\'')) {
+        end--;
+    }
+    return s.substr(start, end - start);
+}
+
+static inline bool FastParseFloatTriplet(const char* p, float& r, float& g, float& b) {
+    auto parseFloat = [](const char*& ptr, float& val) -> bool {
+        while (*ptr == ' ' || *ptr == '\t') ptr++;
+        if (!*ptr || *ptr == '#') return false;
+        char* endPtr = nullptr;
+        val = std::strtof(ptr, &endPtr);
+        if (endPtr == ptr) {
+            double sign = 1.0;
+            if (*ptr == '-') { sign = -1.0; ptr++; }
+            else if (*ptr == '+') { ptr++; }
+            double intPart = 0.0;
+            while (*ptr >= '0' && *ptr <= '9') {
+                intPart = intPart * 10.0 + (*ptr - '0');
+                ptr++;
+            }
+            double fracPart = 0.0;
+            double divisor = 1.0;
+            if (*ptr == '.' || *ptr == ',') {
+                ptr++;
+                while (*ptr >= '0' && *ptr <= '9') {
+                    fracPart = fracPart * 10.0 + (*ptr - '0');
+                    divisor *= 10.0;
+                    ptr++;
+                }
+            }
+            val = static_cast<float>(sign * (intPart + fracPart / divisor));
+            return true;
+        }
+        ptr = endPtr;
+        return true;
+    };
+    return parseFloat(p, r) && parseFloat(p, g) && parseFloat(p, b);
+}
+
+bool Lut3D::LoadFromCubeFile(const std::string& rawFilepath) {
+    std::string filepath = TrimQuotesAndSpaces(rawFilepath);
+    if (filepath.empty()) return false;
+
+#if defined(_WIN32)
+    int len = MultiByteToWideChar(CP_UTF8, 0, filepath.c_str(), -1, NULL, 0);
+    std::ifstream file;
+    if (len > 0) {
+        std::wstring wpath(len, 0);
+        MultiByteToWideChar(CP_UTF8, 0, filepath.c_str(), -1, &wpath[0], len);
+        file.open(wpath.c_str());
+    }
+    if (!file.is_open()) {
+        file.open(filepath);
+    }
+#else
     std::ifstream file(filepath);
+#endif
+
     if (!file.is_open()) {
         return false;
     }
@@ -21,11 +87,10 @@ bool Lut3D::LoadFromCubeFile(const std::string& filepath) {
     std::vector<RGBColor> table;
 
     while (std::getline(file, line)) {
-        // Strip carriage return and leading whitespace
         if (!line.empty() && line.back() == '\r') line.pop_back();
         size_t first = line.find_first_not_of(" \t");
         if (first == std::string::npos) continue;
-        if (line[first] == '#') continue; // comment
+        if (line[first] == '#') continue;
 
         std::string token = line.substr(first);
         if (token.rfind("TITLE", 0) == 0) {
@@ -35,16 +100,18 @@ bool Lut3D::LoadFromCubeFile(const std::string& filepath) {
                 m_title = token.substr(q1 + 1, q2 - q1 - 1);
             }
         } else if (token.rfind("LUT_3D_SIZE", 0) == 0) {
-            std::stringstream ss(token.substr(11));
-            ss >> size;
-        } else if (token.rfind("DOMAIN_MIN", 0) == 0 || token.rfind("DOMAIN_MAX", 0) == 0) {
-            // Optional range declarations
+            const char* p = token.c_str() + 11;
+            while (*p == ' ' || *p == '\t') p++;
+            size = std::atoi(p);
+            if (size > 1) {
+                table.reserve(size * size * size);
+            }
+        } else if (token.rfind("DOMAIN_MIN", 0) == 0 || token.rfind("DOMAIN_MAX", 0) == 0 ||
+                   token.rfind("LUT_1D_SIZE", 0) == 0 || token.rfind("LUT_3D_INPUT_RANGE", 0) == 0) {
             continue;
         } else {
-            // Check if line contains floating point triplets
             float r, g, b;
-            std::stringstream ss(token);
-            if (ss >> r >> g >> b) {
+            if (FastParseFloatTriplet(token.c_str(), r, g, b)) {
                 table.emplace_back(r, g, b, 1.0f);
             }
         }
@@ -330,6 +397,8 @@ static std::string GetBundleResourcesPath() {
 #endif
 
 std::string LutManager::FindLutPath(const std::string& relPath) const {
+    if (relPath.empty()) return "";
+
     std::vector<std::string> searchBases;
     if (!m_baseDir.empty()) {
         searchBases.push_back(m_baseDir);
@@ -339,12 +408,22 @@ std::string LutManager::FindLutPath(const std::string& relPath) const {
     std::string bundleRes = GetBundleResourcesPath();
     if (!bundleRes.empty()) {
         searchBases.push_back(bundleRes);
+        size_t last = bundleRes.find_last_of("/\\");
+        if (last != std::string::npos) {
+            searchBases.push_back(bundleRes.substr(0, last));
+        }
     }
 #endif
 
     searchBases.push_back("./Resources/LUTs");
     searchBases.push_back("../Resources/LUTs");
     searchBases.push_back("../../Resources/LUTs");
+    searchBases.push_back("./assets/LUTs");
+    searchBases.push_back("../assets/LUTs");
+    searchBases.push_back("../../assets/LUTs");
+    searchBases.push_back("./dist/DaVinci_Resolve_Pack/LUT/ChromaPro");
+    searchBases.push_back("../dist/DaVinci_Resolve_Pack/LUT/ChromaPro");
+    searchBases.push_back("../../dist/DaVinci_Resolve_Pack/LUT/ChromaPro");
 
 #if defined(__APPLE__)
     const char *home = getenv("HOME");
@@ -364,7 +443,10 @@ std::string LutManager::FindLutPath(const std::string& relPath) const {
     }
     searchBases.push_back("C:/ProgramData/Blackmagic Design/DaVinci Resolve/Support/LUT/ChromaPro");
     searchBases.push_back("C:/ProgramData/Blackmagic Design/DaVinci Resolve/Support/LUT");
+    searchBases.push_back("C:/Program Files/Blackmagic Design/DaVinci Resolve/LUT/ChromaPro");
+    searchBases.push_back("C:/Program Files/Blackmagic Design/DaVinci Resolve/LUT");
     searchBases.push_back("C:/Program Files/Common Files/OFX/Plugins/ChromaPro.ofx.bundle/Contents/Resources/LUTs");
+    searchBases.push_back("C:/Program Files/Common Files/OFX/Plugins/ChromaPro.ofx.bundle/Contents/Resources");
 #else
     const char *home = getenv("HOME");
     if (home) {
@@ -374,25 +456,96 @@ std::string LutManager::FindLutPath(const std::string& relPath) const {
     searchBases.push_back("/opt/resolve/OFX/Plugins/ChromaPro.ofx.bundle/Contents/Resources/LUTs");
 #endif
 
+    std::error_code ec;
     for (const auto& base : searchBases) {
-        std::string candidate = base + "/" + relPath;
-        std::ifstream test(candidate);
-        if (test.good()) {
-            return candidate;
+        if (base.empty()) continue;
+
+        // 1. Base + "/" + relPath
+        std::string cand1 = base + "/" + relPath;
+        if (std::filesystem::exists(cand1, ec) && !std::filesystem::is_directory(cand1, ec)) {
+            return cand1;
         }
 
-        // Also check if prefix like "Creative/" or "Finishing/" can be omitted if files are flat
+        // 2. Base + "/ChromaPro/" + relPath
+        std::string cand2 = base + "/ChromaPro/" + relPath;
+        if (std::filesystem::exists(cand2, ec) && !std::filesystem::is_directory(cand2, ec)) {
+            return cand2;
+        }
+
+        // 3. Category prefix strip
         if (relPath.rfind("Creative/", 0) == 0) {
-            std::string alt = base + "/" + relPath.substr(9);
-            std::ifstream testAlt(alt);
-            if (testAlt.good()) return alt;
+            std::string sub = relPath.substr(9);
+            std::string a1 = base + "/" + sub;
+            if (std::filesystem::exists(a1, ec) && !std::filesystem::is_directory(a1, ec)) return a1;
+            std::string a2 = base + "/ChromaPro/" + sub;
+            if (std::filesystem::exists(a2, ec) && !std::filesystem::is_directory(a2, ec)) return a2;
         } else if (relPath.rfind("Finishing/", 0) == 0) {
-            std::string alt = base + "/" + relPath.substr(10);
-            std::ifstream testAlt(alt);
-            if (testAlt.good()) return alt;
+            std::string sub = relPath.substr(10);
+            std::string a1 = base + "/" + sub;
+            if (std::filesystem::exists(a1, ec) && !std::filesystem::is_directory(a1, ec)) return a1;
+            std::string a2 = base + "/ChromaPro/" + sub;
+            if (std::filesystem::exists(a2, ec) && !std::filesystem::is_directory(a2, ec)) return a2;
+        } else if (relPath.rfind("Conversion/", 0) == 0) {
+            std::string sub = relPath.substr(11);
+            std::string a1 = base + "/" + sub;
+            if (std::filesystem::exists(a1, ec) && !std::filesystem::is_directory(a1, ec)) return a1;
+            std::string a2 = base + "/ChromaPro/" + sub;
+            if (std::filesystem::exists(a2, ec) && !std::filesystem::is_directory(a2, ec)) return a2;
         }
     }
     return "";
+}
+
+std::shared_ptr<Lut3D> LutManager::GetConversionLut(int convIndex, int outGamma) {
+    if (convIndex <= 0) return nullptr;
+    int cacheKey = (convIndex << 4) | (outGamma & 0xF);
+
+    std::lock_guard<std::mutex> lock(m_lutMutex);
+    auto it = m_conversionCache.find(cacheKey);
+    if (it != m_conversionCache.end()) {
+        return it->second;
+    }
+
+    const char* convFiles[] = {
+        "",
+        "Conversion/Apple_iPhone_Log_to_Rec709.cube",
+        "Conversion/Sony_SLog3_SGamut3Cine_to_Rec709.cube",
+        "Conversion/Sony_SLog2_to_Rec709.cube",
+        "Conversion/Canon_CLog_to_Rec709.cube",
+        "Conversion/Canon_CLog2_CinemaGamut_to_Rec709.cube",
+        "Conversion/Canon_CLog3_CinemaGamut_to_Rec709.cube",
+        "Conversion/Panasonic_VLog_VGamut_to_Rec709.cube",
+        "Conversion/BMD_Film_Gen5_to_Rec709.cube",
+        "Conversion/BMD_Film_Gen4_to_Rec709.cube",
+        "Conversion/Fujifilm_FLog_to_Rec709.cube",
+        "Conversion/Fujifilm_FLog2_to_Rec709.cube",
+        "Conversion/DJI_DLog_to_Rec709.cube",
+        "Conversion/DJI_DLog_M_to_Rec709.cube",
+        "Conversion/ARRI_LogC3_to_Rec709.cube",
+        "Conversion/ARRI_LogC4_to_Rec709.cube",
+        "Conversion/RED_Log3G10_RWG_to_Rec709.cube",
+        "Conversion/Nikon_NLog_to_Rec709.cube"
+    };
+
+    if (convIndex >= 1 && convIndex <= 17) {
+        std::string fullPath = FindLutPath(convFiles[convIndex]);
+        if (!fullPath.empty()) {
+            auto lut = std::make_shared<Lut3D>();
+            if (lut->LoadFromCubeFile(fullPath)) {
+                m_conversionCache[cacheKey] = lut;
+                return lut;
+            }
+        }
+    }
+
+    // Procedural Fallback 33x33x33 3D LUT (Fast 60+ FPS preview)
+    auto procConvLut = std::make_shared<Lut3D>();
+    procConvLut->BuildProcedural(33, [convIndex, outGamma](float r, float g, float b) {
+        RGBColor in(r, g, b);
+        return ConvertCameraLogToRec709(in, convIndex, outGamma);
+    });
+    m_conversionCache[cacheKey] = procConvLut;
+    return procConvLut;
 }
 
 std::shared_ptr<Lut3D> LutManager::GetCreativeLut(int lutIndex) {
@@ -641,7 +794,11 @@ RGBColor LutManager::ProceduralFinishingGrade(const RGBColor& in, int profileInd
     return RGBColor(clampf(r), clampf(g), clampf(b), in.a);
 }
 
-std::shared_ptr<Lut3D> LutManager::LoadCustomLut(const std::string& filepath) {
+std::shared_ptr<Lut3D> LutManager::LoadCustomLut(const std::string& rawFilepath) {
+    std::string filepath = TrimQuotesAndSpaces(rawFilepath);
+    if (filepath.empty()) return nullptr;
+
+    std::lock_guard<std::mutex> lock(m_lutMutex);
     if (filepath == m_customLutPath && m_customLut != nullptr) {
         return m_customLut;
     }
@@ -651,7 +808,71 @@ std::shared_ptr<Lut3D> LutManager::LoadCustomLut(const std::string& filepath) {
         m_customLutPath = filepath;
         return m_customLut;
     }
+    // Try finding via FindLutPath if relative path or filename
+    std::string found = FindLutPath(filepath);
+    if (!found.empty() && lut->LoadFromCubeFile(found)) {
+        m_customLut = lut;
+        m_customLutPath = found;
+        return m_customLut;
+    }
     return nullptr;
+}
+
+std::string LutManager::GetNextCustomLutPath(const std::string& rawCurrentPath, int direction) {
+    std::string currentPath = TrimQuotesAndSpaces(rawCurrentPath);
+    std::error_code ec;
+    std::filesystem::path dir;
+
+    if (!currentPath.empty() && std::filesystem::exists(currentPath, ec)) {
+        std::filesystem::path p(currentPath);
+        if (std::filesystem::is_directory(p, ec)) {
+            dir = p;
+        } else {
+            dir = p.parent_path();
+        }
+    }
+
+    if (dir.empty()) {
+        std::string sample = FindLutPath("Creative/Commercial/Commercial_01.cube");
+        if (!sample.empty()) {
+            dir = std::filesystem::path(sample).parent_path();
+        }
+    }
+
+    if (dir.empty() || !std::filesystem::exists(dir, ec)) {
+        return currentPath;
+    }
+
+    std::vector<std::string> cubeFiles;
+    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+        if (entry.is_regular_file(ec)) {
+            std::string ext = entry.path().extension().string();
+            std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (ext == ".cube") {
+                cubeFiles.push_back(entry.path().string());
+            }
+        }
+    }
+
+    if (cubeFiles.empty()) return currentPath;
+
+    std::sort(cubeFiles.begin(), cubeFiles.end());
+
+    int curIdx = -1;
+    for (size_t i = 0; i < cubeFiles.size(); ++i) {
+        if (cubeFiles[i] == currentPath) {
+            curIdx = static_cast<int>(i);
+            break;
+        }
+    }
+
+    if (curIdx < 0) {
+        return cubeFiles[0];
+    }
+
+    int n = static_cast<int>(cubeFiles.size());
+    int nextIdx = (curIdx + direction + n) % n;
+    return cubeFiles[nextIdx];
 }
 
 } // namespace Chroma
