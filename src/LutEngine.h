@@ -6,72 +6,80 @@
 #include <vector>
 #include <memory>
 #include <mutex>
-#include <unordered_map>
+#include <map>
 #include <functional>
+#include <cstdint>
 
 namespace Chroma {
 
+// A 3D (or 1D) colour lookup table with tetrahedral interpolation.
 class Lut3D {
 public:
     Lut3D();
-    ~Lut3D();
 
-    bool LoadFromCubeFile(const std::string& filepath);
-    void BuildProcedural(int size, const std::function<RGBColor(float, float, float)>& generator);
+    bool LoadFromCubeFile(const std::string& filepath, std::string* error = nullptr);
+    bool SaveToCubeFile(const std::string& filepath, const std::string& title) const;
+
+    // Build a 3D table from a generator. If 'parallel' is given it is used to split the
+    // work (called with (taskIndex, taskCount) -> builds the blue slices for that task).
+    using Generator = std::function<RGBColor(float, float, float)>;
+    using Parallel = std::function<void(const std::function<void(int, int)>&)>;
+    void BuildProcedural(int size, const Generator& generator, const Parallel* parallel = nullptr);
+
     bool IsLoaded() const { return m_loaded; }
+    bool Is3D() const { return m_is3D; }
     int GetSize() const { return m_size; }
     const std::string& GetTitle() const { return m_title; }
 
-    // Tetrahedral Interpolation
+    RGBColor Sample(float r, float g, float b) const;             // tetrahedral (3D) or linear (1D)
     RGBColor SampleTetrahedral(float r, float g, float b) const;
-
-    // Trilinear Interpolation
     RGBColor SampleTrilinear(float r, float g, float b) const;
 
 private:
     int m_size;
-    std::string m_title;
     bool m_loaded;
-    std::vector<RGBColor> m_table; // size * size * size
+    bool m_is3D;
+    std::string m_title;
+    float m_domainMin[3];
+    float m_domainMax[3];
+    std::vector<RGBColor> m_table; // size^3 (3D) or size (1D)
 
-    inline int Index(int r, int g, int b) const {
-        return r + g * m_size + b * m_size * m_size;
+    inline int Index(int r, int g, int b) const { return r + g * m_size + b * m_size * m_size; }
+    inline void Normalize(float& r, float& g, float& b) const {
+        r = clampf((r - m_domainMin[0]) / (m_domainMax[0] - m_domainMin[0]));
+        g = clampf((g - m_domainMin[1]) / (m_domainMax[1] - m_domainMin[1]));
+        b = clampf((b - m_domainMin[2]) / (m_domainMax[2] - m_domainMin[2]));
     }
+    RGBColor Sample1D(float r, float g, float b) const;
 };
 
+// Manages user supplied .cube files (the built-in looks are procedural, see Looks.h).
 class LutManager {
 public:
     static LutManager& Instance();
 
-    void Initialize(const std::string& resourcesDir);
-    std::shared_ptr<Lut3D> GetConversionLut(int convIndex, int outGamma = 0);
-    std::shared_ptr<Lut3D> GetCreativeLut(int lutIndex);
-    std::shared_ptr<Lut3D> GetCreativeLut(int packIndex, int lutIndex);
-    std::shared_ptr<Lut3D> GetFinishingLut(int profileIndex);
+    // Load (and cache) a custom .cube file. Returns nullptr when the file is missing/invalid.
     std::shared_ptr<Lut3D> LoadCustomLut(const std::string& filepath);
+    // Browse the folder of the current LUT (or the default LUT folder) in sorted order.
     std::string GetNextCustomLutPath(const std::string& currentPath, int direction);
-
-    // Procedural Fallback & Real-Time Look Emulation
-    RGBColor ProceduralCreativeGrade(const RGBColor& in, int lutIndex) const;
-    RGBColor ProceduralFinishingGrade(const RGBColor& in, int profileIndex) const;
-
-    const std::vector<std::string>& GetCreativeLutNames() const { return m_creativeNames; }
-    const std::vector<std::string>& GetFinishingNames() const { return m_finishingNames; }
+    // Sorted list of .cube files directly inside 'dir' (empty when the folder does not exist).
+    static std::vector<std::string> ListCubeFiles(const std::string& dir);
+    // Folder used when no custom LUT is selected yet (bundle resources or Resolve LUT folder).
+    std::string GetDefaultLutDirectory() const;
 
 private:
-    LutManager();
-    std::string FindLutPath(const std::string& relPath) const;
-
-    std::string m_baseDir;
-    std::vector<std::string> m_creativeNames;
-    std::vector<std::string> m_finishingNames;
-    std::unordered_map<int, std::shared_ptr<Lut3D>> m_conversionCache;
-    std::unordered_map<int, std::shared_ptr<Lut3D>> m_creativeCache;
-    std::unordered_map<int, std::shared_ptr<Lut3D>> m_finishingCache;
-    std::shared_ptr<Lut3D> m_customLut;
-    std::string m_customLutPath;
-    mutable std::mutex m_lutMutex;
+    LutManager() = default;
+    struct Entry {
+        std::shared_ptr<Lut3D> lut;
+        std::int64_t mtime = 0;
+        std::uintmax_t size = 0;
+    };
+    std::map<std::string, Entry> m_cache;
+    mutable std::mutex m_mutex;
 };
+
+std::string TrimQuotesAndSpaces(const std::string& s);
+std::string GetBundleResourcesPath(); // ".../ChromaPro.ofx.bundle/Contents/Resources/LUTs" or ""
 
 } // namespace Chroma
 

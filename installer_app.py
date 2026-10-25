@@ -93,7 +93,7 @@ class ChromaInstallerApp(tk.Tk):
 
         badge = tk.Label(
             title_frame,
-            text=f" v1.0 • {self.system_os} ",
+            text=f" v1.0.4 • {self.system_os} ",
             font=("Segoe UI", 9, "bold"),
             fg="#121214",
             bg="#F97316",
@@ -130,7 +130,7 @@ class ChromaInstallerApp(tk.Tk):
 
         cb1 = tk.Checkbutton(
             comp_box,
-            text="30 Technical Conversion LUTs (Apple iPhone Log, Sony, Canon, Fuji, DJI, ARRI...)",
+            text="51 Camera Conversion LUTs (Apple iPhone Log, Sony, Canon, Fuji, DJI, ARRI, RED, BMD, Nikon)",
             variable=self.opt_luts,
             font=("Segoe UI", 9),
             fg="#E4E4E7",
@@ -156,7 +156,7 @@ class ChromaInstallerApp(tk.Tk):
 
         cb3 = tk.Checkbutton(
             comp_box,
-            text="Chroma Pro GPU-Accelerated DCTL Plugin (Instant playback, all 11 modules)",
+            text="Chroma Pro GPU DCTL (same colour engine, Metal / CUDA / OpenCL)",
             variable=self.opt_dctl,
             font=("Segoe UI", 9),
             fg="#E4E4E7",
@@ -169,7 +169,7 @@ class ChromaInstallerApp(tk.Tk):
 
         cb4 = tk.Checkbutton(
             comp_box,
-            text="Chroma Pro OpenFX Bundle (OFX Effects Library integration)",
+            text="Chroma Pro OpenFX Plugin (Effects Library > Color, real-time baked LUT engine)",
             variable=self.opt_ofx,
             font=("Segoe UI", 9),
             fg="#E4E4E7",

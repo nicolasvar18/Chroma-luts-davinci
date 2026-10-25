@@ -6,6 +6,9 @@
 
 namespace Chroma {
 
+// ---------------------------------------------------------------------
+// Basic types & helpers
+// ---------------------------------------------------------------------
 struct RGBColor {
     float r, g, b, a;
     RGBColor() : r(0.f), g(0.f), b(0.f), a(1.f) {}
@@ -15,9 +18,22 @@ struct RGBColor {
 inline float clampf(float v, float min_v = 0.0f, float max_v = 1.0f) {
     return std::max(min_v, std::min(max_v, v));
 }
+inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
+inline float smoothstepf(float e0, float e1, float x) {
+    float t = clampf((x - e0) / (e1 - e0));
+    return t * t * (3.0f - 2.0f * t);
+}
+inline float Luma709(float r, float g, float b) {
+    return 0.2126f * r + 0.7152f * g + 0.0722f * b;
+}
+inline float Luma709(const RGBColor& c) { return Luma709(c.r, c.g, c.b); }
+
+// Gamma-encoded Rec.709 helpers (BT.1886 display gamma 2.4)
+inline float EncodeGamma24(float lin) { return (lin <= 0.0f) ? 0.0f : std::pow(lin, 1.0f / 2.4f); }
+inline float DecodeGamma24(float enc) { return (enc <= 0.0f) ? 0.0f : std::pow(enc, 2.4f); }
 
 // ---------------------------------------------------------------------
-// Conversion Models
+// Camera profiles
 // ---------------------------------------------------------------------
 enum CameraProfile {
     CAM_NONE = 0,
@@ -37,18 +53,22 @@ enum CameraProfile {
     CAM_ARRI_LOGC3 = 14,
     CAM_ARRI_LOGC4 = 15,
     CAM_RED_LOG3G10 = 16,
-    CAM_NIKON_NLOG = 17
+    CAM_NIKON_NLOG = 17,
+    CAM_COUNT = 18
 };
 
 enum OutputGamma {
-    OUT_REC709_GAMMA_24 = 0,
+    OUT_REC709_GAMMA_24 = 0,   // BT.1886 (DaVinci Rec.709 default)
     OUT_REC709_GAMMA_22 = 1,
-    OUT_REC709_STANDARD = 2,
+    OUT_REC709_SCENE_OETF = 2, // BT.709 camera OETF (scene referred, system gamma 1.2)
     OUT_SRGB = 3
 };
 
-// Log Decoders
-float DecodeAppleLog(float P);
+const char* CameraProfileName(int profile);
+const char* CameraConversionFileName(int profile);  // e.g. "Apple_iPhone_Log_to_Rec709"
+
+// Log decoders: normalised code value (0..1) -> scene linear reflectance (0.18 = mid grey)
+float DecodeAppleLog(float v);
 float DecodeSonySLog3(float v);
 float DecodeSonySLog2(float v);
 float DecodeCanonCLog(float v);
@@ -64,157 +84,110 @@ float DecodeArriLogC3(float v);
 float DecodeArriLogC4(float v);
 float DecodeRedLog3G10(float v);
 float DecodeNikonNLog(float v);
+float DecodeCameraLog(int profile, float v);
 
-// Gamut Matrix Transforms
-void ApplyGamutMatrix(int cameraProfile, float& r, float& g, float& b);
-void LinearToRec709OETF(int outGamma, float& r, float& g, float& b);
-
-// Fast Precomputed Real-Time Log Converter for 60+ FPS Video Preview
-struct FastLogConverter {
-    float decode_lut[4096];
-    float gain_lut[4096];
-    float gamma_lut[4096];
+// Gamut matrices (camera RGB linear -> Rec.709 linear), derived from the published
+// chromaticity primaries (all D65, no chromatic adaptation needed).
+struct Mat3 {
     float m[3][3];
-    int cameraProfile;
-    int outGamma;
-    bool active;
-
-    FastLogConverter();
-    void Setup(int profile, int gamma);
-
-    inline RGBColor Convert(float in_r, float in_g, float in_b, float in_a) const {
-        if (!active) return RGBColor(in_r, in_g, in_b, in_a);
-
-        // 1. Fast 1D table decode (Log -> Linear Scene Reflectance)
-        int ir = std::max(0, std::min(4095, static_cast<int>(in_r * 4095.0f + 0.5f)));
-        int ig = std::max(0, std::min(4095, static_cast<int>(in_g * 4095.0f + 0.5f)));
-        int ib = std::max(0, std::min(4095, static_cast<int>(in_b * 4095.0f + 0.5f)));
-
-        float lr = decode_lut[ir];
-        float lg = decode_lut[ig];
-        float lb = decode_lut[ib];
-
-        // 2. 3x3 Color Matrix (Camera Gamut to Rec.709 Linear)
-        float r709 = m[0][0]*lr + m[0][1]*lg + m[0][2]*lb;
-        float g709 = m[1][0]*lr + m[1][1]*lg + m[1][2]*lb;
-        float b709 = m[2][0]*lr + m[2][1]*lg + m[2][2]*lb;
-
-        // 3. Luminance-Preserving Filmic Shoulder Tone Mapping
-        // Prevents color/hue shifting on skin tones and highlights
-        float luma = 0.2126f * r709 + 0.7152f * g709 + 0.0722f * b709;
-        if (luma <= 1e-6f) {
-            return RGBColor(0.0f, 0.0f, 0.0f, in_a);
-        }
-
-        int iluma = std::max(0, std::min(4095, static_cast<int>(luma * 256.0f + 0.5f)));
-        float toneGain = gain_lut[iluma];
-
-        float mapped_r = r709 * toneGain;
-        float mapped_g = g709 * toneGain;
-        float mapped_b = b709 * toneGain;
-
-        // Specular highlight desaturation (smooth analog film roll-off)
-        float mapped_luma = luma * toneGain;
-        if (mapped_luma > 0.82f) {
-            float desat = std::min(1.0f, (mapped_luma - 0.82f) / 0.18f) * 0.45f;
-            mapped_r = (1.0f - desat) * mapped_r + desat * mapped_luma;
-            mapped_g = (1.0f - desat) * mapped_g + desat * mapped_luma;
-            mapped_b = (1.0f - desat) * mapped_b + desat * mapped_luma;
-        }
-
-        // 4. Fast 1D Output Gamma Table (Linear -> Rec.709 Gamma 2.4/2.2/sRGB)
-        int gr = std::max(0, std::min(4095, static_cast<int>(clampf(mapped_r) * 4095.0f + 0.5f)));
-        int gg = std::max(0, std::min(4095, static_cast<int>(clampf(mapped_g) * 4095.0f + 0.5f)));
-        int gb = std::max(0, std::min(4095, static_cast<int>(clampf(mapped_b) * 4095.0f + 0.5f)));
-
-        return RGBColor(gamma_lut[gr], gamma_lut[gg], gamma_lut[gb], in_a);
-    }
 };
+const Mat3& CameraToRec709Matrix(int profile);
+inline void MulMat3(const Mat3& M, float& r, float& g, float& b) {
+    float nr = M.m[0][0] * r + M.m[0][1] * g + M.m[0][2] * b;
+    float ng = M.m[1][0] * r + M.m[1][1] * g + M.m[1][2] * b;
+    float nb = M.m[2][0] * r + M.m[2][1] * g + M.m[2][2] * b;
+    r = nr; g = ng; b = nb;
+}
 
-// Camera Log to Rec.709 Master Conversion
+// Display tone mapping (scene linear -> display linear, BT.1886 domain)
+// Mid grey 0.18 -> 0.117 (41% Rec.709 code value), 90% white -> ~85%, smooth film shoulder.
+float ToneMapSceneToDisplay(float sceneLinear);
+// Display linear -> encoded output code value for the selected output gamma
+float EncodeDisplayLinear(int outGamma, float displayLinear);
+
+// Full camera log -> Rec.709 conversion (used to bake conversion LUTs)
 RGBColor ConvertCameraLogToRec709(const RGBColor& inPixel, int cameraProfile, int outGamma);
 
 // ---------------------------------------------------------------------
-// Color Grading Algorithms
+// Colour model helpers
 // ---------------------------------------------------------------------
+void RGBtoHSV(float r, float g, float b, float& h, float& s, float& v);  // h in degrees
+void HSVtoRGB(float h, float s, float v, float& r, float& g, float& b);
 void RGBtoHSL(float r, float g, float b, float& h, float& s, float& l);
 void HSLtoRGB(float h, float s, float l, float& r, float& g, float& b);
+inline float HueDistance(float a, float b) {
+    float d = std::fabs(a - b);
+    while (d > 360.0f) d -= 360.0f;
+    return (d > 180.0f) ? (360.0f - d) : d;
+}
+// Gaussian hue window weight: 1 at centre, ~0.5 at +-width*0.6, ~0 beyond width.
+inline float HueWindowWeight(float hue, float center, float width) {
+    float d = HueDistance(hue, center) / std::max(1.0f, width);
+    return std::exp(-2.8f * d * d);
+}
+// Luma preserving saturation scale
+inline void ScaleChroma(float& r, float& g, float& b, float k) {
+    float y = Luma709(r, g, b);
+    r = y + k * (r - y);
+    g = y + k * (g - y);
+    b = y + k * (b - y);
+}
+// Smooth pivoted contrast S-curve (C1 continuous at pivot)
+inline float SCurve(float x, float contrast, float pivot = 0.435f) {
+    x = clampf(x);
+    if (std::fabs(contrast - 1.0f) < 1e-5f) return x;
+    if (x <= pivot) {
+        return pivot * std::pow(x / pivot, contrast);
+    }
+    return 1.0f - (1.0f - pivot) * std::pow((1.0f - x) / (1.0f - pivot), contrast);
+}
 
-// Basic Adjustments
-RGBColor ApplyBasicAdjustments(
-    const RGBColor& in,
-    float exposure,
-    float temperature,
-    float tint,
-    float saturation,
-    float contrast,
-    float highlights,
-    float fade,
-    float colourRichness,
-    float bleachBypass,
-    float intensity
-);
+// ---------------------------------------------------------------------
+// Grading modules (all operate on display-referred Rec.709 values 0..1)
+// ---------------------------------------------------------------------
+struct BasicAdjustParams {
+    float exposure = 0.0f;       // EV
+    float temperature = 0.0f;    // -100..100 (warm +)
+    float tint = 0.0f;           // -100..100 (green +, magenta -)
+    float saturation = 1.0f;     // 0..2
+    float contrast = 1.0f;       // 0..2
+    float highlights = 0.0f;     // -100..100
+    float fade = 0.0f;           // 0..100 (matte blacks)
+    float colourRichness = 0.0f; // 0..100 (vibrance)
+    float bleachBypass = 0.0f;   // 0..100
+    float intensity = 100.0f;    // 0..100
+};
+RGBColor ApplyBasicAdjustments(const RGBColor& in, const BasicAdjustParams& p);
 
-// Black & White Point
-RGBColor ApplyBlackWhitePoint(
-    const RGBColor& in,
-    float blackPoint,
-    float whitePoint,
-    int colorMode,
-    float intensity
-);
+RGBColor ApplyBlackWhitePoint(const RGBColor& in, float blackPoint, float whitePoint, int colorMode, float intensity);
 
-// Split Toning
-RGBColor ApplySplitToning(
-    const RGBColor& in,
-    float highHue, float highSat,
-    float shadowHue, float shadowSat,
-    float balance, float intensity
-);
+RGBColor ApplySplitToning(const RGBColor& in, float highHue, float highSat, float shadowHue, float shadowSat,
+                          float balance, float intensity);
 
-// Skin Tones (Protection & Vector Correction)
-RGBColor ApplySkinToneProtection(
-    const RGBColor& original,
-    const RGBColor& graded,
-    float skinProtection,
-    float skinHueShift,
-    float skinSmoothness,
-    float intensity
-);
+// Skin mask (0..1) from a display-referred pixel
+float SkinMask(float r, float g, float b);
+RGBColor ApplySkinTones(const RGBColor& base, const RGBColor& graded, float skinProtection, float skinHueShift,
+                        float skinSmoothness, float intensity);
 
-// Color Punch (Selective Hue Boosting)
-RGBColor ApplyColorPunch(
-    const RGBColor& in,
-    int preset,
-    float redBoost, float greenBoost, float blueBoost,
-    float cyanBoost, float magentaBoost, float yellowBoost,
-    float intensity
-);
+RGBColor ApplyColorPunch(const RGBColor& in, float redBoost, float greenBoost, float blueBoost, float cyanBoost,
+                         float magentaBoost, float yellowBoost, float intensity);
 
-// Advanced Vignette
-RGBColor ApplyAdvancedVignette(
-    const RGBColor& in,
-    float x_norm, float y_norm,
-    float amount, float size, float feather, float roundness,
-    float centerX, float centerY
-);
+// Spatial modules
+RGBColor ApplyAdvancedVignette(const RGBColor& in, float x_norm, float y_norm, float aspect, float amount, float size,
+                               float feather, float roundness, float centerX, float centerY);
 
-// Procedural Film Grain
-RGBColor ApplyFilmGrain(
-    const RGBColor& in,
-    int pixelX, int pixelY, int frameNumber,
-    int preset, float grainSize, float roughness,
-    float shadowWeight, float midWeight, float highWeight,
-    float intensity
-);
-
-// Optical Halation
-RGBColor ApplyHalation(
-    const RGBColor& in,
-    const RGBColor& blurredHighs,
-    float threshold, float spread, float smoothness,
-    float innerGlow, float redTint, float intensity
-);
+struct GrainParams {
+    float size = 1.5f;        // 1..5 (grain diameter in pixels at 1080p)
+    float roughness = 50.0f;  // 0..100
+    float shadows = 25.0f;    // 0..100
+    float midtones = 80.0f;   // 0..100
+    float highlights = 30.0f; // 0..100
+    float intensity = 0.0f;   // 0..100
+    bool monochrome = true;
+};
+// Returns zero-mean grain delta (r,g,b) for a pixel; scale = pixel scale factor (height/1080 * renderScale)
+void FilmGrainNoise(int px, int py, int frame, const GrainParams& gp, float scale, float& nr, float& ng, float& nb);
+RGBColor ApplyFilmGrain(const RGBColor& in, int px, int py, int frame, const GrainParams& gp, float scale);
 
 } // namespace Chroma
 

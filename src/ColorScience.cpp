@@ -1,468 +1,534 @@
 #include "ColorScience.h"
 #include <cmath>
 #include <algorithm>
+#include <mutex>
 
 namespace Chroma {
 
 // ---------------------------------------------------------------------
-// Camera Log Decoders (Log to Linear Scene Reflectance)
+// Names
+// ---------------------------------------------------------------------
+const char* CameraProfileName(int profile) {
+    static const char* names[CAM_COUNT] = {
+        "None",
+        "Apple iPhone Log (ProRes)",
+        "Sony S-Log3 (S-Gamut3.Cine)",
+        "Sony S-Log2 (S-Gamut)",
+        "Canon C-Log (Rec.709 gamut)",
+        "Canon C-Log2 (Cinema Gamut)",
+        "Canon C-Log3 (Cinema Gamut)",
+        "Panasonic V-Log (V-Gamut)",
+        "Blackmagic Film Gen 5",
+        "Blackmagic Film Gen 4",
+        "Fujifilm F-Log (F-Gamut)",
+        "Fujifilm F-Log2 (F-Gamut)",
+        "DJI D-Log (D-Gamut)",
+        "DJI D-Log M",
+        "ARRI LogC3 EI800 (AWG3)",
+        "ARRI LogC4 (AWG4)",
+        "RED Log3G10 (RWG)",
+        "Nikon N-Log (N-Gamut)"
+    };
+    if (profile < 0 || profile >= CAM_COUNT) return "None";
+    return names[profile];
+}
+
+const char* CameraConversionFileName(int profile) {
+    static const char* names[CAM_COUNT] = {
+        "",
+        "Apple_iPhone_Log_to_Rec709",
+        "Sony_SLog3_SGamut3Cine_to_Rec709",
+        "Sony_SLog2_SGamut_to_Rec709",
+        "Canon_CLog_to_Rec709",
+        "Canon_CLog2_CinemaGamut_to_Rec709",
+        "Canon_CLog3_CinemaGamut_to_Rec709",
+        "Panasonic_VLog_VGamut_to_Rec709",
+        "BMD_Film_Gen5_to_Rec709",
+        "BMD_Film_Gen4_to_Rec709",
+        "Fujifilm_FLog_to_Rec709",
+        "Fujifilm_FLog2_to_Rec709",
+        "DJI_DLog_to_Rec709",
+        "DJI_DLog_M_to_Rec709",
+        "ARRI_LogC3_to_Rec709",
+        "ARRI_LogC4_to_Rec709",
+        "RED_Log3G10_RWG_to_Rec709",
+        "Nikon_NLog_to_Rec709"
+    };
+    if (profile < 0 || profile >= CAM_COUNT) return "";
+    return names[profile];
+}
+
+// ---------------------------------------------------------------------
+// Camera Log Decoders (code value 0..1 -> scene linear, 0.18 = mid grey)
+// Formulas follow the manufacturers' published transfer characteristics.
 // ---------------------------------------------------------------------
 
+// Apple Log Profile White Paper (2023)
 float DecodeAppleLog(float P) {
-    // Official Apple Log Profile White Paper constants
     const float R0 = -0.05641088f;
     const float Rt = 0.01f;
     const float c = 47.28711236f;
     const float beta = 0.00964052f;
     const float gamma = 0.08550479f;
     const float delta = 0.69336945f;
-    const float Pt = c * ((Rt - R0) * (Rt - R0)); // ~0.208554f
-
+    const float Pt = c * ((Rt - R0) * (Rt - R0)); // 0.20856
     if (P >= Pt) {
         return std::pow(2.0f, (P - delta) / gamma) - beta;
     } else if (P >= 0.0f) {
         return std::sqrt(std::max(0.0f, P / c)) + R0;
+    }
+    return R0;
+}
+
+// Sony S-Log3 (Technical Summary for S-Gamut3.Cine/S-Log3)
+float DecodeSonySLog3(float v) {
+    const float cut = 171.2102946929f / 1023.0f;
+    if (v >= cut) {
+        return std::pow(10.0f, (v * 1023.0f - 420.0f) / 261.5f) * (0.18f + 0.01f) - 0.01f;
+    }
+    return (v * 1023.0f - 95.0f) * 0.01125000f / (171.2102946929f - 95.0f);
+}
+
+// Sony S-Log2 (x = reflectance / 0.9, i.e. 90% white = 1.0)
+float DecodeSonySLog2(float v) {
+    const float cut = 0.030001222851889303f; // encoding of x = 0
+    const float k = 0.9f * (219.0f / 155.0f);
+    if (v >= cut) {
+        return k * (std::pow(10.0f, (v - 0.616596f - 0.03f) / 0.432699f) - 0.037584f);
+    }
+    return 0.9f * (v - cut) / 3.53881278538813f;
+}
+
+// Canon Log (x = reflectance / 0.9)
+float DecodeCanonCLog(float v) {
+    const float off = 0.0730597f;
+    const float a = 0.529136f;
+    const float m = 10.1596f;
+    float x;
+    if (v >= off) {
+        x = (std::pow(10.0f, (v - off) / a) - 1.0f) / m;
     } else {
-        return R0;
+        x = -(std::pow(10.0f, (off - v) / a) - 1.0f) / m;
     }
+    return 0.9f * x;
 }
 
-float DecodeSonySLog3(float slog) {
-    if (slog >= 171.2102946929f / 1023.0f) {
-        return std::pow(10.0f, (slog * 1023.0f - 420.0f) / 261.5f) * (0.18f + 0.01f) - 0.01f;
+// Canon Log 2
+float DecodeCanonCLog2(float v) {
+    const float off = 0.092864125f;
+    const float a = 0.24136077f;
+    const float m = 87.099375f;
+    float x;
+    if (v >= off) {
+        x = (std::pow(10.0f, (v - off) / a) - 1.0f) / m;
     } else {
-        return (slog * 1023.0f - 95.0f) * 0.18f / 87.25f / 1.12f;
+        x = -(std::pow(10.0f, (off - v) / a) - 1.0f) / m;
     }
+    return 0.9f * x;
 }
 
-float DecodeSonySLog2(float slog) {
-    if (slog <= 0.03000122f) {
-        return std::max(0.0f, (slog - 0.03000122f) / 3.5388127f);
+// Canon Log 3
+float DecodeCanonCLog3(float v) {
+    const float a = 0.36726845f;
+    const float m = 14.98325f;
+    float x;
+    if (v < 0.097465473f) {
+        x = -(std::pow(10.0f, (0.12783901f - v) / a) - 1.0f) / m;
+    } else if (v <= 0.15277891f) {
+        x = (v - 0.12512219f) / 1.9754798f;
+    } else {
+        x = (std::pow(10.0f, (v - 0.12240537f) / a) - 1.0f) / m;
     }
-    return (std::pow(10.0f, ((slog - 0.03000122f) / 0.4326962f)) - 1.0f) / 219.0f * 155.0f / 100.0f;
+    return 0.9f * x;
 }
 
-float DecodeCanonCLog(float clog) {
-    if (clog > 0.0730597f) {
-        return (std::pow(10.0f, (clog - 0.0730597f) / 0.529136f) - 1.0f) * 0.18f / 8.0f;
-    }
-    return (clog - 0.0730597f) * 0.18f / (8.0f * 0.529136f * 2.302585f);
-}
-
-float DecodeCanonCLog2(float clog) {
-    if (clog >= 0.06286f) {
-        return (std::pow(10.0f, (clog - 0.06286f) / 0.24136f) - 1.0f) * 0.18f / 87.0f;
-    }
-    return (clog - 0.06286f) * 0.18f / (87.0f * 0.24136f * 2.302585f);
-}
-
-float DecodeCanonCLog3(float clog) {
-    if (clog >= 0.0730597f) {
-        return (std::pow(10.0f, (clog - 0.0730597f) / 0.38048f) - 1.0f) * 0.18f / 31.0f;
-    }
-    return (clog - 0.0730597f) * 0.18f / (31.0f * 0.38048f * 2.302585f);
-}
-
-float DecodePanasonicVLog(float vlog) {
-    const float b = 0.0075f;
+// Panasonic V-Log (V-Log/V-Gamut reference manual)
+float DecodePanasonicVLog(float v) {
+    const float cut = 0.181f;
+    const float b = 0.00873f;
     const float c = 0.241514f;
     const float d = 0.598206f;
-    if (vlog < 0.181f) {
-        return (vlog - 0.125f) / 5.6f;
+    if (v < cut) {
+        return (v - 0.125f) / 5.6f;
     }
-    return std::pow(10.0f, (vlog - d) / c) - b;
+    return std::pow(10.0f, (v - d) / c) - b;
 }
 
-float DecodeBMDFilmGen5(float bmd) {
-    if (bmd <= 0.0844f) {
-        return std::max(0.0f, (bmd - 0.05f) / 4.5f);
+// Blackmagic Film Generation 5
+float DecodeBMDFilmGen5(float v) {
+    const float A = 0.08692876065491224f;
+    const float B = 0.005494072432257808f;
+    const float C = 0.5300133392291939f;
+    const float D = 8.283605932402494f;
+    const float E = 0.09246575342465753f;
+    const float logCut = D * 0.005f + E;
+    if (v < logCut) {
+        return (v - E) / D;
     }
-    return std::pow(2.0f, (bmd - 0.5f) / 0.09f) * 0.18f;
+    return std::exp((v - C) / A) - B;
 }
 
-float DecodeFujiFLog(float flog) {
+// Fujifilm F-Log
+float DecodeFujiFLog(float v) {
     const float a = 0.555556f;
     const float b = 0.009468f;
     const float c = 0.344676f;
     const float d = 0.790453f;
     const float e = 8.735631f;
     const float f = 0.092864f;
-    if (flog >= 0.1005377f) {
-        return std::pow(10.0f, (flog - d) / c) / a - b;
+    if (v >= 0.100537775223865f) {
+        return (std::pow(10.0f, (v - d) / c) - b) / a;
     }
-    return (flog - f) / e;
+    return (v - f) / e;
 }
 
-float DecodeFujiFLog2(float flog) {
+// Fujifilm F-Log2
+float DecodeFujiFLog2(float v) {
     const float a = 5.555556f;
     const float b = 0.064829f;
     const float c = 0.245281f;
     const float d = 0.384316f;
     const float e = 8.799461f;
     const float f = 0.092864f;
-    if (flog >= 0.1006866f) {
-        return std::pow(10.0f, (flog - d) / c) / a - b;
+    if (v >= 0.100686685370811f) {
+        return (std::pow(10.0f, (v - d) / c) - b) / a;
     }
-    return (flog - f) / e;
+    return (v - f) / e;
 }
 
-float DecodeDJIDLog(float dlog) {
-    if (dlog <= 0.14f) {
-        return (dlog - 0.0929f) / 6.025f;
+// DJI D-Log (DJI D-Log white paper)
+float DecodeDJIDLog(float v) {
+    if (v <= 0.14f) {
+        return (v - 0.0929f) / 6.025f;
     }
-    return (std::pow(10.0f, (dlog - 0.398764f) / 0.2263f) - 1.0f) / 15.0f;
+    return (std::pow(10.0f, (v - 0.584555f) / 0.256663f) - 0.0108f) / 0.9892f;
 }
 
-float DecodeDJIDLogM(float dlog) {
-    if (dlog <= 0.15f) {
-        return std::max(0.0f, (dlog - 0.08f) / 5.5f);
+// DJI D-Log M: DJI has not published the curve. Smooth approximation matched to the
+// published D-Log M to Rec.709 LUT (mid grey ~42%, reduced highlight headroom).
+float DecodeDJIDLogM(float v) {
+    const float cut = 0.15f;
+    const float base = std::pow(10.0f, (cut - 0.42f) / 0.26f) * 0.18f; // value at cut
+    if (v <= cut) {
+        float slope = base * 2.302585f / 0.26f;
+        return std::max(0.0f, base + (v - cut) * slope);
     }
-    return std::pow(10.0f, (dlog - 0.42f) / 0.26f) * 0.18f;
+    return std::pow(10.0f, (v - 0.42f) / 0.26f) * 0.18f;
 }
 
-float DecodeArriLogC3(float logc) {
+// ARRI LogC3 (EI 800)
+float DecodeArriLogC3(float v) {
     const float cut = 0.010591f;
-    const float c = 0.24719f;
+    const float a = 5.555556f;
+    const float b = 0.052272f;
+    const float c = 0.247190f;
     const float d = 0.385537f;
-    const float e = 8.0f;
+    const float e = 5.367655f;
     const float f = 0.092809f;
-    if (logc > e * cut + f) {
-        return (std::pow(10.0f, (logc - d) / c) - 0.010591f) / 0.989409f;
+    if (v > e * cut + f) {
+        return (std::pow(10.0f, (v - d) / c) - b) / a;
     }
-    return (logc - f) / e;
+    return (v - f) / e;
 }
 
-float DecodeArriLogC4(float logc) {
+// ARRI LogC4
+float DecodeArriLogC4(float v) {
+    const float a = (262144.0f - 16.0f) / 117.45f;
     const float b = (1023.0f - 95.0f) / 1023.0f;
     const float c = 95.0f / 1023.0f;
-    float s = (logc - c) / b;
-    if (s >= 0.0f) {
-        return (std::pow(2.0f, s * 14.0f - 6.0f) - 0.015625f);
+    const float s = (7.0f * 0.69314718f * std::pow(2.0f, 7.0f - 14.0f * c / b)) / (a * b);
+    const float t = (std::pow(2.0f, 14.0f * (-c / b) + 6.0f) - 64.0f) / a;
+    if (v < 0.0f) {
+        return v * s + t;
     }
-    return s * 0.015625f;
+    return (std::pow(2.0f, 14.0f * ((v - c) / b) + 6.0f) - 64.0f) / a;
 }
 
-float DecodeRedLog3G10(float red) {
+// RED Log3G10 (v3)
+float DecodeRedLog3G10(float v) {
     const float a = 0.224282f;
     const float b = 155.975327f;
     const float c = 0.01f;
-    if (red < 0.0f) {
-        return (red / 0.01f) * c;
+    const float g = 15.1927f;
+    float x;
+    if (v < 0.0f) {
+        x = v / g;
+    } else {
+        x = (std::pow(10.0f, v / a) - 1.0f) / b;
     }
-    return (std::pow(10.0f, red / a) - 1.0f) / b - c;
+    return x - c;
 }
 
-float DecodeNikonNLog(float nlog) {
-    if (nlog < 0.328f) {
-        return (nlog / 0.65f) * 0.018f;
+// Nikon N-Log
+float DecodeNikonNLog(float v) {
+    float cv = v * 1023.0f;
+    if (cv < 452.0f) {
+        float t = cv / 650.0f;
+        return t * t * t - 0.0075f;
     }
-    return std::pow(10.0f, (nlog - 0.616f) / 0.15f) * 0.18f;
+    return std::exp((cv - 619.0f) / 150.0f);
 }
 
-// ---------------------------------------------------------------------
-// Gamut Matrix Transforms
-// ---------------------------------------------------------------------
-
-static void MultiplyMatrix3x3(const float m[3][3], float& r, float& g, float& b) {
-    float nr = m[0][0]*r + m[0][1]*g + m[0][2]*b;
-    float ng = m[1][0]*r + m[1][1]*g + m[1][2]*b;
-    float nb = m[2][0]*r + m[2][1]*g + m[2][2]*b;
-    r = nr; g = ng; b = nb;
-}
-
-void ApplyGamutMatrix(int cameraProfile, float& r, float& g, float& b) {
-    // ITU-R BT.2020 to Rec.709 (Apple Log, DJI, Sony BT2020)
-    static const float M_BT2020[3][3] = {
-        { 1.6604910f, -0.5876411f, -0.0728499f},
-        {-0.1245505f,  1.1328999f, -0.0083494f},
-        {-0.0181508f, -0.1005789f,  1.1187297f}
-    };
-
-    // Sony S-Gamut3.Cine to Rec.709
-    static const float M_SGAMUT3CINE[3][3] = {
-        { 1.599434f, -0.521503f, -0.077931f},
-        {-0.201484f,  1.305260f, -0.103776f},
-        {-0.016616f, -0.154098f,  1.170714f}
-    };
-
-    // Canon Cinema Gamut to Rec.709
-    static const float M_CANON[3][3] = {
-        { 1.7058f, -0.6242f, -0.0816f},
-        {-0.1197f,  1.1578f, -0.0381f},
-        {-0.0234f, -0.1244f,  1.1478f}
-    };
-
-    // Panasonic V-Gamut to Rec.709
-    static const float M_VGAMUT[3][3] = {
-        { 1.806576f, -0.695697f, -0.110879f},
-        {-0.170090f,  1.305954f, -0.135864f},
-        {-0.025206f, -0.154465f,  1.179671f}
-    };
-
-    // BMD Gen 5 to Rec.709
-    static const float M_BMD5[3][3] = {
-        { 1.7124f, -0.6053f, -0.1071f},
-        {-0.1448f,  1.2361f, -0.0913f},
-        {-0.0199f, -0.1189f,  1.1388f}
-    };
-
-    // Fuji F-Gamut to Rec.709
-    static const float M_FGAMUT[3][3] = {
-        { 1.6508f, -0.5694f, -0.0814f},
-        {-0.1352f,  1.1812f, -0.0460f},
-        {-0.0215f, -0.1211f,  1.1426f}
-    };
-
-    // ARRI Wide Gamut to Rec.709
-    static const float M_AWG[3][3] = {
-        { 1.6175f, -0.5373f, -0.0802f},
-        {-0.0706f,  1.1346f, -0.0640f},
-        {-0.0211f, -0.1570f,  1.1781f}
-    };
-
-    // REDWideGamutRGB to Rec.709
-    static const float M_RWG[3][3] = {
-        { 1.6705f, -0.5401f, -0.1304f},
-        {-0.0988f,  1.1895f, -0.0907f},
-        {-0.0157f, -0.1114f,  1.1271f}
-    };
-
-    switch (cameraProfile) {
-        case CAM_APPLE_LOG_IPHONE:
-        case CAM_DJI_DLOG:
-        case CAM_DJI_DLOG_M:
-        case CAM_NIKON_NLOG:
-            MultiplyMatrix3x3(M_BT2020, r, g, b);
-            break;
-        case CAM_SONY_SLOG3:
-            MultiplyMatrix3x3(M_SGAMUT3CINE, r, g, b);
-            break;
-        case CAM_CANON_CLOG2:
-        case CAM_CANON_CLOG3:
-            MultiplyMatrix3x3(M_CANON, r, g, b);
-            break;
-        case CAM_PANASONIC_VLOG:
-            MultiplyMatrix3x3(M_VGAMUT, r, g, b);
-            break;
-        case CAM_BMD_FILM_GEN5:
-            MultiplyMatrix3x3(M_BMD5, r, g, b);
-            break;
-        case CAM_FUJI_FLOG:
-        case CAM_FUJI_FLOG2:
-            MultiplyMatrix3x3(M_FGAMUT, r, g, b);
-            break;
-        case CAM_ARRI_LOGC3:
-        case CAM_ARRI_LOGC4:
-            MultiplyMatrix3x3(M_AWG, r, g, b);
-            break;
-        case CAM_RED_LOG3G10:
-            MultiplyMatrix3x3(M_RWG, r, g, b);
-            break;
-        default:
-            break;
-    }
-}
-
-void LinearToRec709OETF(int outGamma, float& r, float& g, float& b) {
-    auto convertChannel = [outGamma](float v) -> float {
-        if (v <= 0.0f) return 0.0f;
-        if (outGamma == OUT_REC709_GAMMA_24) {
-            return std::pow(clampf(v), 1.0f / 2.4f);
-        } else if (outGamma == OUT_REC709_GAMMA_22) {
-            return std::pow(clampf(v), 1.0f / 2.2f);
-        } else if (outGamma == OUT_SRGB) {
-            return (v <= 0.0031308f) ? (v * 12.92f) : (1.055f * std::pow(clampf(v), 1.0f / 2.4f) - 0.055f);
-        } else {
-            // Standard BT.709 OETF
-            return (v < 0.018f) ? (v * 4.5f) : (1.099f * std::pow(clampf(v), 0.45f) - 0.099f);
-        }
-    };
-    r = convertChannel(r);
-    g = convertChannel(g);
-    b = convertChannel(b);
-}
-
-// ---------------------------------------------------------------------
-// FastLogConverter Implementation
-// ---------------------------------------------------------------------
-
-FastLogConverter::FastLogConverter() : cameraProfile(0), outGamma(0), active(false) {
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            m[i][j] = (i == j) ? 1.0f : 0.0f;
-        }
-    }
-    for (int i = 0; i < 4096; ++i) {
-        decode_lut[i] = static_cast<float>(i) / 4095.0f;
-        gain_lut[i] = 1.0f;
-        gamma_lut[i] = static_cast<float>(i) / 4095.0f;
-    }
-}
-
-void FastLogConverter::Setup(int profile, int gamma) {
-    cameraProfile = profile;
-    outGamma = gamma;
-    if (profile == CAM_NONE) {
-        active = false;
-        return;
-    }
-    active = true;
-
-    // 1. Precalculate 1D decode table (0..1 encoded -> scene linear reflectance)
-    for (int i = 0; i < 4096; ++i) {
-        float p = static_cast<float>(i) / 4095.0f;
-        float linearVal = 0.0f;
-        switch (profile) {
-            case CAM_APPLE_LOG_IPHONE: linearVal = DecodeAppleLog(p); break;
-            case CAM_SONY_SLOG3: linearVal = DecodeSonySLog3(p); break;
-            case CAM_SONY_SLOG2: linearVal = DecodeSonySLog2(p); break;
-            case CAM_CANON_CLOG: linearVal = DecodeCanonCLog(p); break;
-            case CAM_CANON_CLOG2: linearVal = DecodeCanonCLog2(p); break;
-            case CAM_CANON_CLOG3: linearVal = DecodeCanonCLog3(p); break;
-            case CAM_PANASONIC_VLOG: linearVal = DecodePanasonicVLog(p); break;
-            case CAM_BMD_FILM_GEN5:
-            case CAM_BMD_FILM_GEN4: linearVal = DecodeBMDFilmGen5(p); break;
-            case CAM_FUJI_FLOG: linearVal = DecodeFujiFLog(p); break;
-            case CAM_FUJI_FLOG2: linearVal = DecodeFujiFLog2(p); break;
-            case CAM_DJI_DLOG: linearVal = DecodeDJIDLog(p); break;
-            case CAM_DJI_DLOG_M: linearVal = DecodeDJIDLogM(p); break;
-            case CAM_ARRI_LOGC3: linearVal = DecodeArriLogC3(p); break;
-            case CAM_ARRI_LOGC4: linearVal = DecodeArriLogC4(p); break;
-            case CAM_RED_LOG3G10: linearVal = DecodeRedLog3G10(p); break;
-            case CAM_NIKON_NLOG: linearVal = DecodeNikonNLog(p); break;
-            default: linearVal = p; break;
-        }
-        decode_lut[i] = linearVal;
-    }
-
-    // 2. Setup 3x3 Matrix
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            m[i][j] = (i == j) ? 1.0f : 0.0f;
-        }
-    }
+float DecodeCameraLog(int profile, float v) {
     switch (profile) {
-        case CAM_APPLE_LOG_IPHONE:
-        case CAM_DJI_DLOG:
-        case CAM_DJI_DLOG_M:
-        case CAM_NIKON_NLOG:
-            // BT.2020 to Rec.709
-            m[0][0] = 1.6604910f; m[0][1] = -0.5876411f; m[0][2] = -0.0728499f;
-            m[1][0] = -0.1245505f; m[1][1] = 1.1328999f; m[1][2] = -0.0083494f;
-            m[2][0] = -0.0181508f; m[2][1] = -0.1005789f; m[2][2] = 1.1187297f;
-            break;
-        case CAM_SONY_SLOG3:
-            m[0][0] = 1.599434f; m[0][1] = -0.521503f; m[0][2] = -0.077931f;
-            m[1][0] = -0.201484f; m[1][1] = 1.305260f; m[1][2] = -0.103776f;
-            m[2][0] = -0.016616f; m[2][1] = -0.154098f; m[2][2] = 1.170714f;
-            break;
-        case CAM_CANON_CLOG2:
-        case CAM_CANON_CLOG3:
-            m[0][0] = 1.7058f; m[0][1] = -0.6242f; m[0][2] = -0.0816f;
-            m[1][0] = -0.1197f; m[1][1] = 1.1578f; m[1][2] = -0.0381f;
-            m[2][0] = -0.0234f; m[2][1] = -0.1244f; m[2][2] = 1.1478f;
-            break;
-        case CAM_PANASONIC_VLOG:
-            m[0][0] = 1.806576f; m[0][1] = -0.695697f; m[0][2] = -0.110879f;
-            m[1][0] = -0.170090f; m[1][1] = 1.305954f; m[1][2] = -0.135864f;
-            m[2][0] = -0.025206f; m[2][1] = -0.154465f; m[2][2] = 1.179671f;
-            break;
-        case CAM_BMD_FILM_GEN5:
-        case CAM_BMD_FILM_GEN4:
-            m[0][0] = 1.7124f; m[0][1] = -0.6053f; m[0][2] = -0.1071f;
-            m[1][0] = -0.1448f; m[1][1] = 1.2361f; m[1][2] = -0.0913f;
-            m[2][0] = -0.0199f; m[2][1] = -0.1189f; m[2][2] = 1.1388f;
-            break;
-        case CAM_FUJI_FLOG:
-        case CAM_FUJI_FLOG2:
-            m[0][0] = 1.6508f; m[0][1] = -0.5694f; m[0][2] = -0.0814f;
-            m[1][0] = -0.1352f; m[1][1] = 1.1812f; m[1][2] = -0.0460f;
-            m[2][0] = -0.0215f; m[2][1] = -0.1211f; m[2][2] = 1.1426f;
-            break;
-        case CAM_ARRI_LOGC3:
-        case CAM_ARRI_LOGC4:
-            m[0][0] = 1.6175f; m[0][1] = -0.5373f; m[0][2] = -0.0802f;
-            m[1][0] = -0.0706f; m[1][1] = 1.1346f; m[1][2] = -0.0640f;
-            m[2][0] = -0.0211f; m[2][1] = -0.1570f; m[2][2] = 1.1781f;
-            break;
-        case CAM_RED_LOG3G10:
-            m[0][0] = 1.6705f; m[0][1] = -0.5401f; m[0][2] = -0.1304f;
-            m[1][0] = -0.0988f; m[1][1] = 1.1895f; m[1][2] = -0.0907f;
-            m[2][0] = -0.0157f; m[2][1] = -0.1114f; m[2][2] = 1.1271f;
-            break;
+        case CAM_APPLE_LOG_IPHONE: return DecodeAppleLog(v);
+        case CAM_SONY_SLOG3:       return DecodeSonySLog3(v);
+        case CAM_SONY_SLOG2:       return DecodeSonySLog2(v);
+        case CAM_CANON_CLOG:       return DecodeCanonCLog(v);
+        case CAM_CANON_CLOG2:      return DecodeCanonCLog2(v);
+        case CAM_CANON_CLOG3:      return DecodeCanonCLog3(v);
+        case CAM_PANASONIC_VLOG:   return DecodePanasonicVLog(v);
+        case CAM_BMD_FILM_GEN5:    return DecodeBMDFilmGen5(v);
+        case CAM_BMD_FILM_GEN4:    return DecodeBMDFilmGen5(v); // Gen 4 curve is unpublished; Gen 5 is the closest public model
+        case CAM_FUJI_FLOG:        return DecodeFujiFLog(v);
+        case CAM_FUJI_FLOG2:       return DecodeFujiFLog2(v);
+        case CAM_DJI_DLOG:         return DecodeDJIDLog(v);
+        case CAM_DJI_DLOG_M:       return DecodeDJIDLogM(v);
+        case CAM_ARRI_LOGC3:       return DecodeArriLogC3(v);
+        case CAM_ARRI_LOGC4:       return DecodeArriLogC4(v);
+        case CAM_RED_LOG3G10:      return DecodeRedLog3G10(v);
+        case CAM_NIKON_NLOG:       return DecodeNikonNLog(v);
+        default:                   return v;
+    }
+}
+
+// ---------------------------------------------------------------------
+// Gamut matrices derived from chromaticity primaries
+// ---------------------------------------------------------------------
+namespace {
+
+struct Primaries { float rx, ry, gx, gy, bx, by, wx, wy; };
+
+const Primaries kRec709   = {0.640f, 0.330f, 0.300f, 0.600f, 0.150f, 0.060f, 0.3127f, 0.3290f};
+const Primaries kBT2020   = {0.708f, 0.292f, 0.170f, 0.797f, 0.131f, 0.046f, 0.3127f, 0.3290f};
+const Primaries kSGamut3C = {0.766f, 0.275f, 0.225f, 0.800f, 0.089f, -0.087f, 0.3127f, 0.3290f};
+const Primaries kSGamut3  = {0.730f, 0.280f, 0.140f, 0.855f, 0.100f, -0.050f, 0.3127f, 0.3290f};
+const Primaries kCanonCG  = {0.740f, 0.270f, 0.170f, 1.140f, 0.080f, -0.100f, 0.3127f, 0.3290f};
+const Primaries kVGamut   = {0.730f, 0.280f, 0.165f, 0.840f, 0.100f, -0.030f, 0.3127f, 0.3290f};
+const Primaries kAWG3     = {0.6840f, 0.3130f, 0.2210f, 0.8480f, 0.0861f, -0.1020f, 0.3127f, 0.3290f};
+const Primaries kAWG4     = {0.7347f, 0.2653f, 0.1424f, 0.8576f, 0.0991f, -0.0308f, 0.3127f, 0.3290f};
+const Primaries kRWG      = {0.780308f, 0.304253f, 0.121595f, 1.493994f, 0.095612f, -0.084589f, 0.3127f, 0.3290f};
+const Primaries kBMDWG5   = {0.7177215f, 0.3171181f, 0.2280410f, 0.8615690f, 0.1005841f, -0.0820452f, 0.3127f, 0.3290f};
+const Primaries kDGamut   = {0.710f, 0.310f, 0.210f, 0.880f, 0.090f, -0.080f, 0.3127f, 0.3290f};
+
+Mat3 Identity() {
+    Mat3 I;
+    for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) I.m[i][j] = (i == j) ? 1.0f : 0.0f;
+    return I;
+}
+
+Mat3 Mul(const Mat3& A, const Mat3& B) {
+    Mat3 C;
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            C.m[i][j] = A.m[i][0] * B.m[0][j] + A.m[i][1] * B.m[1][j] + A.m[i][2] * B.m[2][j];
+    return C;
+}
+
+Mat3 Inverse(const Mat3& A) {
+    const float (*m)[3] = A.m;
+    double det = (double)m[0][0] * ((double)m[1][1] * m[2][2] - (double)m[1][2] * m[2][1])
+               - (double)m[0][1] * ((double)m[1][0] * m[2][2] - (double)m[1][2] * m[2][0])
+               + (double)m[0][2] * ((double)m[1][0] * m[2][1] - (double)m[1][1] * m[2][0]);
+    Mat3 R = Identity();
+    if (std::fabs(det) < 1e-12) return R;
+    double inv = 1.0 / det;
+    R.m[0][0] = (float)(((double)m[1][1] * m[2][2] - (double)m[1][2] * m[2][1]) * inv);
+    R.m[0][1] = (float)(((double)m[0][2] * m[2][1] - (double)m[0][1] * m[2][2]) * inv);
+    R.m[0][2] = (float)(((double)m[0][1] * m[1][2] - (double)m[0][2] * m[1][1]) * inv);
+    R.m[1][0] = (float)(((double)m[1][2] * m[2][0] - (double)m[1][0] * m[2][2]) * inv);
+    R.m[1][1] = (float)(((double)m[0][0] * m[2][2] - (double)m[0][2] * m[2][0]) * inv);
+    R.m[1][2] = (float)(((double)m[0][2] * m[1][0] - (double)m[0][0] * m[1][2]) * inv);
+    R.m[2][0] = (float)(((double)m[1][0] * m[2][1] - (double)m[1][1] * m[2][0]) * inv);
+    R.m[2][1] = (float)(((double)m[0][1] * m[2][0] - (double)m[0][0] * m[2][1]) * inv);
+    R.m[2][2] = (float)(((double)m[0][0] * m[1][1] - (double)m[0][1] * m[1][0]) * inv);
+    return R;
+}
+
+// RGB (linear, given primaries) -> XYZ
+Mat3 RGBtoXYZ(const Primaries& p) {
+    float Xr = p.rx / p.ry, Yr = 1.0f, Zr = (1.0f - p.rx - p.ry) / p.ry;
+    float Xg = p.gx / p.gy, Yg = 1.0f, Zg = (1.0f - p.gx - p.gy) / p.gy;
+    float Xb = p.bx / p.by, Yb = 1.0f, Zb = (1.0f - p.bx - p.by) / p.by;
+    float Xw = p.wx / p.wy, Yw = 1.0f, Zw = (1.0f - p.wx - p.wy) / p.wy;
+
+    Mat3 P;
+    P.m[0][0] = Xr; P.m[0][1] = Xg; P.m[0][2] = Xb;
+    P.m[1][0] = Yr; P.m[1][1] = Yg; P.m[1][2] = Yb;
+    P.m[2][0] = Zr; P.m[2][1] = Zg; P.m[2][2] = Zb;
+    Mat3 Pi = Inverse(P);
+    float Sr = Pi.m[0][0] * Xw + Pi.m[0][1] * Yw + Pi.m[0][2] * Zw;
+    float Sg = Pi.m[1][0] * Xw + Pi.m[1][1] * Yw + Pi.m[1][2] * Zw;
+    float Sb = Pi.m[2][0] * Xw + Pi.m[2][1] * Yw + Pi.m[2][2] * Zw;
+
+    Mat3 M;
+    M.m[0][0] = Sr * Xr; M.m[0][1] = Sg * Xg; M.m[0][2] = Sb * Xb;
+    M.m[1][0] = Sr * Yr; M.m[1][1] = Sg * Yg; M.m[1][2] = Sb * Yb;
+    M.m[2][0] = Sr * Zr; M.m[2][1] = Sg * Zg; M.m[2][2] = Sb * Zb;
+    return M;
+}
+
+Mat3 CameraTo709(const Primaries& cam) {
+    Mat3 camToXYZ = RGBtoXYZ(cam);
+    Mat3 xyzTo709 = Inverse(RGBtoXYZ(kRec709));
+    return Mul(xyzTo709, camToXYZ);
+}
+
+const Primaries* PrimariesFor(int profile) {
+    switch (profile) {
+        case CAM_APPLE_LOG_IPHONE: return &kBT2020;
+        case CAM_SONY_SLOG3:       return &kSGamut3C;
+        case CAM_SONY_SLOG2:       return &kSGamut3;
+        case CAM_CANON_CLOG:       return nullptr;      // Canon Log is commonly recorded in Rec.709 gamut
+        case CAM_CANON_CLOG2:      return &kCanonCG;
+        case CAM_CANON_CLOG3:      return &kCanonCG;
+        case CAM_PANASONIC_VLOG:   return &kVGamut;
+        case CAM_BMD_FILM_GEN5:    return &kBMDWG5;
+        case CAM_BMD_FILM_GEN4:    return &kBMDWG5;
+        case CAM_FUJI_FLOG:        return &kBT2020;     // F-Gamut == BT.2020
+        case CAM_FUJI_FLOG2:       return &kBT2020;
+        case CAM_DJI_DLOG:         return &kDGamut;
+        case CAM_DJI_DLOG_M:       return &kDGamut;
+        case CAM_ARRI_LOGC3:       return &kAWG3;
+        case CAM_ARRI_LOGC4:       return &kAWG4;
+        case CAM_RED_LOG3G10:      return &kRWG;
+        case CAM_NIKON_NLOG:       return &kBT2020;     // N-Gamut == BT.2020
+        default:                   return nullptr;
+    }
+}
+
+struct MatrixTable {
+    Mat3 mats[CAM_COUNT];
+    MatrixTable() {
+        for (int i = 0; i < CAM_COUNT; ++i) {
+            const Primaries* p = PrimariesFor(i);
+            mats[i] = p ? CameraTo709(*p) : Identity();
+        }
+    }
+};
+
+} // namespace
+
+const Mat3& CameraToRec709Matrix(int profile) {
+    static const MatrixTable table;
+    if (profile < 0 || profile >= CAM_COUNT) return table.mats[0];
+    return table.mats[profile];
+}
+
+// ---------------------------------------------------------------------
+// Tone mapping & output encoding
+// ---------------------------------------------------------------------
+float ToneMapSceneToDisplay(float x) {
+    // Filmic contrast + exponential shoulder, per channel.
+    //   mid grey 0.18 -> 0.117 display linear (41% Rec.709 code value)
+    //   90% white     -> 0.68  (85% code value)
+    //   +4.5 stops over grey reaches white smoothly.
+    const float gammaC = 1.12f;
+    const float scale = 0.117f / std::pow(0.18f, gammaC); // ~0.7986
+    const float ks = 0.55f;                                 // shoulder start (display linear)
+    if (x <= 0.0f) return 0.0f;
+    float y = scale * std::pow(x, gammaC);
+    if (y > ks) {
+        y = ks + (1.0f - ks) * (1.0f - std::exp(-(y - ks) / (1.0f - ks)));
+    }
+    return clampf(y);
+}
+
+float EncodeDisplayLinear(int outGamma, float d) {
+    d = clampf(d);
+    switch (outGamma) {
+        case OUT_REC709_GAMMA_22:
+            return std::pow(d, 1.0f / 2.2f);
+        case OUT_REC709_SCENE_OETF: {
+            // BT.1886 display -> scene via end-to-end system gamma 1.2, then BT.709 OETF
+            float s = std::pow(d, 1.0f / 1.2f);
+            return (s < 0.018f) ? (s * 4.5f) : (1.099f * std::pow(s, 0.45f) - 0.099f);
+        }
+        case OUT_SRGB:
+            return (d <= 0.0031308f) ? (d * 12.92f) : (1.055f * std::pow(d, 1.0f / 2.4f) - 0.055f);
+        case OUT_REC709_GAMMA_24:
         default:
-            break;
-    }
-
-    // 3. Precalculate Filmic Shoulder Gain Table
-    const float knee = 0.18f; // 18% middle gray anchor
-    const float shoulder = 2.2f;
-    for (int i = 0; i < 4096; ++i) {
-        float luma = static_cast<float>(i) / 256.0f;
-        if (luma <= 1e-6f) {
-            gain_lut[i] = 1.0f;
-        } else if (luma <= knee) {
-            gain_lut[i] = 1.0f;
-        } else {
-            float delta = luma - knee;
-            float targetTone = knee + (1.0f - knee) * (delta / (delta + (1.0f - knee) * shoulder));
-            gain_lut[i] = targetTone / luma;
-        }
-    }
-
-    // 4. Precalculate 1D Output Gamma Table
-    for (int i = 0; i < 4096; ++i) {
-        float v = static_cast<float>(i) / 4095.0f;
-        float out = v;
-        if (gamma == OUT_REC709_GAMMA_24) {
-            out = std::pow(v, 1.0f / 2.4f);
-        } else if (gamma == OUT_REC709_GAMMA_22) {
-            out = std::pow(v, 1.0f / 2.2f);
-        } else if (gamma == OUT_SRGB) {
-            out = (v <= 0.0031308f) ? (v * 12.92f) : (1.055f * std::pow(v, 1.0f / 2.4f) - 0.055f);
-        } else {
-            // Standard BT.709 OETF
-            out = (v < 0.018f) ? (v * 4.5f) : (1.099f * std::pow(v, 0.45f) - 0.099f);
-        }
-        gamma_lut[i] = clampf(out);
+            return std::pow(d, 1.0f / 2.4f);
     }
 }
 
-RGBColor ConvertCameraLogToRec709(const RGBColor& inPixel, int cameraProfile, int outGamma) {
-    if (cameraProfile == CAM_NONE) return inPixel;
+RGBColor ConvertCameraLogToRec709(const RGBColor& in, int cameraProfile, int outGamma) {
+    if (cameraProfile <= CAM_NONE || cameraProfile >= CAM_COUNT) return in;
 
-    static thread_local FastLogConverter s_cachedConverter;
-    static thread_local int s_lastProfile = -1;
-    static thread_local int s_lastGamma = -1;
+    float r = DecodeCameraLog(cameraProfile, in.r);
+    float g = DecodeCameraLog(cameraProfile, in.g);
+    float b = DecodeCameraLog(cameraProfile, in.b);
 
-    if (s_lastProfile != cameraProfile || s_lastGamma != outGamma) {
-        s_cachedConverter.Setup(cameraProfile, outGamma);
-        s_lastProfile = cameraProfile;
-        s_lastGamma = outGamma;
+    MulMat3(CameraToRec709Matrix(cameraProfile), r, g, b);
+
+    // Soft gamut compression towards luminance: out-of-gamut (negative) channels are rolled
+    // off with a C1 continuous exponential knee instead of a hard clip, so saturated neon
+    // colours stay smooth and LUT interpolation shows no banding.
+    {
+        float y = std::max(0.0f, Luma709(r, g, b));
+        float minc = std::min(r, std::min(g, b));
+        float knee = 0.08f * y + 1e-5f;
+        if (minc < knee && y > 1e-7f) {
+            float target = knee * std::exp((minc - knee) / knee);      // > 0, == knee at the knee
+            float t = clampf(1.0f - (target - y) / (minc - y));         // blend amount towards luma
+            r = lerpf(r, y, t); g = lerpf(g, y, t); b = lerpf(b, y, t);
+        }
+        r = std::max(0.0f, r); g = std::max(0.0f, g); b = std::max(0.0f, b);
     }
 
-    return s_cachedConverter.Convert(inPixel.r, inPixel.g, inPixel.b, inPixel.a);
+    r = ToneMapSceneToDisplay(r);
+    g = ToneMapSceneToDisplay(g);
+    b = ToneMapSceneToDisplay(b);
+
+    return RGBColor(EncodeDisplayLinear(outGamma, r), EncodeDisplayLinear(outGamma, g),
+                    EncodeDisplayLinear(outGamma, b), in.a);
 }
 
 // ---------------------------------------------------------------------
-// Color Space Conversions (HSL / RGB)
+// Colour model conversions
 // ---------------------------------------------------------------------
+void RGBtoHSV(float r, float g, float b, float& h, float& s, float& v) {
+    float max_c = std::max(r, std::max(g, b));
+    float min_c = std::min(r, std::min(g, b));
+    float delta = max_c - min_c;
+    v = max_c;
+    s = (max_c > 1e-6f) ? (delta / max_c) : 0.0f;
+    if (delta <= 1e-6f) { h = 0.0f; return; }
+    if (max_c == r) {
+        h = std::fmod((g - b) / delta, 6.0f);
+    } else if (max_c == g) {
+        h = ((b - r) / delta) + 2.0f;
+    } else {
+        h = ((r - g) / delta) + 4.0f;
+    }
+    h *= 60.0f;
+    if (h < 0.0f) h += 360.0f;
+}
+
+void HSVtoRGB(float h, float s, float v, float& r, float& g, float& b) {
+    h = std::fmod(h, 360.0f);
+    if (h < 0.0f) h += 360.0f;
+    float c = v * s;
+    float x = c * (1.0f - std::fabs(std::fmod(h / 60.0f, 2.0f) - 1.0f));
+    float m = v - c;
+    if (h < 60.0f)       { r = c; g = x; b = 0.0f; }
+    else if (h < 120.0f) { r = x; g = c; b = 0.0f; }
+    else if (h < 180.0f) { r = 0.0f; g = c; b = x; }
+    else if (h < 240.0f) { r = 0.0f; g = x; b = c; }
+    else if (h < 300.0f) { r = x; g = 0.0f; b = c; }
+    else                 { r = c; g = 0.0f; b = x; }
+    r += m; g += m; b += m;
+}
 
 void RGBtoHSL(float r, float g, float b, float& h, float& s, float& l) {
     float max_c = std::max(r, std::max(g, b));
     float min_c = std::min(r, std::min(g, b));
     float delta = max_c - min_c;
     l = (max_c + min_c) * 0.5f;
-
-    if (delta <= 1e-5f) {
-        h = 0.0f;
-        s = 0.0f;
-        return;
-    }
-    s = (l > 0.5f) ? (delta / (2.0f - max_c - min_c)) : (delta / (max_c + min_c));
-
+    if (delta <= 1e-6f) { h = 0.0f; s = 0.0f; return; }
+    s = (l > 0.5f) ? (delta / std::max(1e-6f, 2.0f - max_c - min_c)) : (delta / std::max(1e-6f, max_c + min_c));
     if (max_c == r) {
-        h = std::fmod(((g - b) / delta), 6.0f);
+        h = std::fmod((g - b) / delta, 6.0f);
     } else if (max_c == g) {
         h = ((b - r) / delta) + 2.0f;
     } else {
@@ -473,423 +539,332 @@ void RGBtoHSL(float r, float g, float b, float& h, float& s, float& l) {
 }
 
 void HSLtoRGB(float h, float s, float l, float& r, float& g, float& b) {
+    h = std::fmod(h, 360.0f);
+    if (h < 0.0f) h += 360.0f;
     float c = (1.0f - std::fabs(2.0f * l - 1.0f)) * s;
     float x = c * (1.0f - std::fabs(std::fmod(h / 60.0f, 2.0f) - 1.0f));
     float m = l - c * 0.5f;
-
-    if (h < 60.0f) {
-        r = c; g = x; b = 0.0f;
-    } else if (h < 120.0f) {
-        r = x; g = c; b = 0.0f;
-    } else if (h < 180.0f) {
-        r = 0.0f; g = c; b = x;
-    } else if (h < 240.0f) {
-        r = 0.0f; g = x; b = c;
-    } else if (h < 300.0f) {
-        r = x; g = 0.0f; b = c;
-    } else {
-        r = c; g = 0.0f; b = x;
-    }
+    if (h < 60.0f)       { r = c; g = x; b = 0.0f; }
+    else if (h < 120.0f) { r = x; g = c; b = 0.0f; }
+    else if (h < 180.0f) { r = 0.0f; g = c; b = x; }
+    else if (h < 240.0f) { r = 0.0f; g = x; b = c; }
+    else if (h < 300.0f) { r = x; g = 0.0f; b = c; }
+    else                 { r = c; g = 0.0f; b = x; }
     r += m; g += m; b += m;
 }
 
 // ---------------------------------------------------------------------
-// Basic Adjustments Engine
+// Basic Adjustments
 // ---------------------------------------------------------------------
+RGBColor ApplyBasicAdjustments(const RGBColor& in, const BasicAdjustParams& p) {
+    float r = clampf(in.r), g = clampf(in.g), b = clampf(in.b);
 
-static float SCurve(float x, float contrast) {
-    const float p = 0.45f;
-    if (x <= p) {
-        return p * std::pow(std::max(0.0f, x / p), contrast);
-    } else {
-        return 1.0f - (1.0f - p) * std::pow(std::max(0.0f, (1.0f - x) / (1.0f - p)), contrast);
-    }
-}
-
-RGBColor ApplyBasicAdjustments(
-    const RGBColor& in,
-    float exposure,
-    float temperature,
-    float tint,
-    float saturation,
-    float contrast,
-    float highlights,
-    float fade,
-    float colourRichness,
-    float bleachBypass,
-    float intensity
-) {
-    float r = in.r;
-    float g = in.g;
-    float b = in.b;
-
-    // 1. Exposure (in EV stops: 2^EV)
-    if (std::abs(exposure) > 1e-4f) {
-        float gain = std::pow(2.0f, exposure);
-        r *= gain;
-        g *= gain;
-        b *= gain;
+    // 1. Exposure + white balance in linear light
+    bool doExp = std::fabs(p.exposure) > 1e-4f;
+    bool doWB = std::fabs(p.temperature) > 1e-4f || std::fabs(p.tint) > 1e-4f;
+    if (doExp || doWB) {
+        float lr = DecodeGamma24(r), lg = DecodeGamma24(g), lb = DecodeGamma24(b);
+        if (doExp) {
+            float gain = std::pow(2.0f, p.exposure);
+            lr *= gain; lg *= gain; lb *= gain;
+        }
+        if (doWB) {
+            float t = p.temperature / 100.0f;
+            float q = p.tint / 100.0f;
+            float rG = std::max(0.05f, 1.0f + 0.30f * t) * std::max(0.05f, 1.0f - 0.12f * q);
+            float gG = std::max(0.05f, 1.0f + 0.25f * q);
+            float bG = std::max(0.05f, 1.0f - 0.30f * t) * std::max(0.05f, 1.0f - 0.12f * q);
+            float norm = 1.0f / (0.2126f * rG + 0.7152f * gG + 0.0722f * bG);
+            lr *= rG * norm; lg *= gG * norm; lb *= bG * norm;
+        }
+        r = EncodeGamma24(clampf(lr, 0.0f, 64.0f));
+        g = EncodeGamma24(clampf(lg, 0.0f, 64.0f));
+        b = EncodeGamma24(clampf(lb, 0.0f, 64.0f));
     }
 
-    // 2. Temperature & Tint
-    if (std::abs(temperature) > 1e-4f || std::abs(tint) > 1e-4f) {
-        float tempFactor = temperature * 0.003f;
-        float tintFactor = tint * 0.003f;
-        r += tempFactor * 1.2f;
-        b -= tempFactor * 1.2f;
-        g += tintFactor * 1.1f;
-        r -= tintFactor * 0.5f;
-        b -= tintFactor * 0.5f;
+    // 2. Contrast (pivoted S-curve)
+    if (std::fabs(p.contrast - 1.0f) > 1e-4f) {
+        r = SCurve(r, p.contrast);
+        g = SCurve(g, p.contrast);
+        b = SCurve(b, p.contrast);
     }
 
-    // 3. Contrast (S-Curve)
-    if (std::abs(contrast - 1.0f) > 1e-4f) {
-        r = SCurve(clampf(r), contrast);
-        g = SCurve(clampf(g), contrast);
-        b = SCurve(clampf(b), contrast);
+    // 3. Highlights (recover / boost, luma weighted)
+    if (std::fabs(p.highlights) > 1e-4f) {
+        float h = p.highlights / 100.0f;
+        float y = Luma709(r, g, b);
+        float w = smoothstepf(0.35f, 1.0f, y);
+        float k = std::max(0.0f, 1.0f + 0.45f * h * w);
+        r = clampf(r * k); g = clampf(g * k); b = clampf(b * k);
     }
 
-    // 4. Highlights recovery / compression
-    if (std::abs(highlights) > 1e-4f) {
-        float highFactor = highlights * 0.004f;
-        float luma = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-        float hWeight = std::pow(clampf(luma), 2.0f);
-        r += hWeight * highFactor;
-        g += hWeight * highFactor;
-        b += hWeight * highFactor;
-    }
-
-    // 5. Fade (Milky / Matte black lift)
-    if (fade > 1e-4f) {
-        float lift = (fade / 100.0f) * 0.15f;
+    // 4. Fade (matte blacks)
+    if (p.fade > 1e-4f) {
+        float lift = (p.fade / 100.0f) * 0.15f;
         r = lift + (1.0f - lift) * r;
         g = lift + (1.0f - lift) * g;
         b = lift + (1.0f - lift) * b;
     }
 
-    // 6. Colour Richness (Perceptual Vibrance)
-    if (std::abs(colourRichness) > 1e-4f) {
-        float h, s, l;
-        RGBtoHSL(clampf(r), clampf(g), clampf(b), h, s, l);
-        float vibranceAmount = (colourRichness / 100.0f);
-        // Boost lower saturated colors more than high saturated ones
-        s += (1.0f - s) * vibranceAmount * 0.6f;
-        HSLtoRGB(h, clampf(s), l, r, g, b);
+    // 5. Colour Richness (vibrance: boosts muted colours more than saturated ones)
+    if (std::fabs(p.colourRichness) > 1e-4f) {
+        float hh, ss, vv;
+        RGBtoHSV(r, g, b, hh, ss, vv);
+        float amt = p.colourRichness / 100.0f;
+        float k = 1.0f + amt * 0.9f * (1.0f - ss) + amt * 0.1f;
+        ScaleChroma(r, g, b, std::max(0.0f, k));
     }
 
-    // 7. Bleach Bypass (Silver retention: high contrast + desaturation)
-    if (bleachBypass > 1e-4f) {
-        float bbWeight = bleachBypass / 100.0f;
-        float luma = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-        // Hard light / overlay blend with luminance
+    // 6. Bleach Bypass (silver retention: overlay with luminance + desaturation)
+    if (p.bleachBypass > 1e-4f) {
+        float bb = p.bleachBypass / 100.0f;
+        float y = Luma709(r, g, b);
         auto overlay = [](float base, float blend) -> float {
             return (base < 0.5f) ? (2.0f * base * blend) : (1.0f - 2.0f * (1.0f - base) * (1.0f - blend));
         };
-        float bb_r = overlay(r, luma);
-        float bb_g = overlay(g, luma);
-        float bb_b = overlay(b, luma);
-        r = (1.0f - bbWeight) * r + bbWeight * bb_r;
-        g = (1.0f - bbWeight) * g + bbWeight * bb_g;
-        b = (1.0f - bbWeight) * b + bbWeight * bb_b;
+        r = lerpf(r, overlay(r, y), bb);
+        g = lerpf(g, overlay(g, y), bb);
+        b = lerpf(b, overlay(b, y), bb);
+        ScaleChroma(r, g, b, 1.0f - 0.55f * bb);
     }
 
-    // 8. Global Saturation
-    if (std::abs(saturation - 1.0f) > 1e-4f) {
-        float luma = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-        r = luma + saturation * (r - luma);
-        g = luma + saturation * (g - luma);
-        b = luma + saturation * (b - luma);
+    // 7. Saturation
+    if (std::fabs(p.saturation - 1.0f) > 1e-4f) {
+        ScaleChroma(r, g, b, std::max(0.0f, p.saturation));
     }
 
-    // Blend by Module Intensity
-    float mix = clampf(intensity / 100.0f);
-    r = in.r + mix * (r - in.r);
-    g = in.g + mix * (g - in.g);
-    b = in.b + mix * (b - in.b);
-
-    return RGBColor(clampf(r), clampf(g), clampf(b), in.a);
+    float mix = clampf(p.intensity / 100.0f);
+    return RGBColor(clampf(lerpf(in.r, r, mix)), clampf(lerpf(in.g, g, mix)), clampf(lerpf(in.b, b, mix)), in.a);
 }
 
 // ---------------------------------------------------------------------
 // Black & White Point
 // ---------------------------------------------------------------------
-
-RGBColor ApplyBlackWhitePoint(
-    const RGBColor& in,
-    float blackPoint,
-    float whitePoint,
-    int colorMode,
-    float intensity
-) {
+RGBColor ApplyBlackWhitePoint(const RGBColor& in, float blackPoint, float whitePoint, int colorMode, float intensity) {
     float bp = (blackPoint / 100.0f) * 0.20f;
     float wp = 1.0f + (whitePoint / 100.0f) * 0.20f;
-    float range = std::max(1e-4f, wp - bp);
+    float range = std::max(1e-3f, wp - bp);
 
-    float r = in.r;
-    float g = in.g;
-    float b = in.b;
-
+    float r = in.r, g = in.g, b = in.b;
     if (colorMode == 1) {
         // Luma only
-        float luma = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-        float newLuma = clampf((luma - bp) / range);
-        float scale = (luma > 1e-5f) ? (newLuma / luma) : 1.0f;
-        r *= scale;
-        g *= scale;
-        b *= scale;
+        float y = Luma709(r, g, b);
+        float ny = clampf((y - bp) / range);
+        float scale = (y > 1e-5f) ? (ny / y) : 1.0f;
+        r *= scale; g *= scale; b *= scale;
     } else if (colorMode == 2) {
-        // Hue Preserved (HSV)
+        // Hue preserved (scale HSV value, keep hue & saturation)
         float h, s, v;
-        RGBtoHSL(clampf(r), clampf(g), clampf(b), h, s, v);
+        RGBtoHSV(clampf(r), clampf(g), clampf(b), h, s, v);
         v = clampf((v - bp) / range);
-        HSLtoRGB(h, s, v, r, g, b);
+        HSVtoRGB(h, s, v, r, g, b);
     } else {
-        // Normal RGB scale
         r = (r - bp) / range;
         g = (g - bp) / range;
         b = (b - bp) / range;
     }
 
-    float mix = clampf(intensity / 100.0f);
-    r = in.r + mix * (r - in.r);
-    g = in.g + mix * (g - in.g);
-    b = in.b + mix * (b - in.b);
-
+    float mix = clampf(intensity / 100.0f, 0.0f, 2.0f); // up to 200% extrapolates
+    r = lerpf(in.r, r, mix); g = lerpf(in.g, g, mix); b = lerpf(in.b, b, mix);
     return RGBColor(clampf(r), clampf(g), clampf(b), in.a);
 }
 
 // ---------------------------------------------------------------------
-// Split Toning
+// Split Toning (luminance preserving)
 // ---------------------------------------------------------------------
+RGBColor ApplySplitToning(const RGBColor& in, float highHue, float highSat, float shadowHue, float shadowSat,
+                          float balance, float intensity) {
+    float y = clampf(Luma709(in.r, in.g, in.b));
+    float pivot = clampf(0.5f + (balance / 100.0f) * 0.35f, 0.1f, 0.9f);
 
-RGBColor ApplySplitToning(
-    const RGBColor& in,
-    float highHue, float highSat,
-    float shadowHue, float shadowSat,
-    float balance, float intensity
-) {
-    float luma = 0.2126f * in.r + 0.7152f * in.g + 0.0722f * in.b;
-    float pivot = 0.5f + (balance / 100.0f) * 0.35f;
+    float ws = std::pow(std::max(0.0f, (pivot - y) / pivot), 1.5f);
+    float wh = std::pow(std::max(0.0f, (y - pivot) / (1.0f - pivot)), 1.5f);
+    // keep absolute black and white clean
+    ws *= 0.35f + 0.65f * smoothstepf(0.0f, 0.12f, y);
+    wh *= 1.0f - 0.6f * smoothstepf(0.9f, 1.0f, y);
 
-    // Weights
-    float shadowWeight = std::pow(std::max(0.0f, (pivot - luma) / pivot), 1.5f);
-    float highWeight = std::pow(std::max(0.0f, (luma - pivot) / (1.0f - pivot)), 1.5f);
+    float hr, hg, hb, sr, sg, sb;
+    HSVtoRGB(highHue, 1.0f, 1.0f, hr, hg, hb);
+    HSVtoRGB(shadowHue, 1.0f, 1.0f, sr, sg, sb);
+    float hy = Luma709(hr, hg, hb), sy = Luma709(sr, sg, sb);
 
-    float hr, hg, hb;
-    HSLtoRGB(highHue, clampf(highSat / 100.0f), 0.5f, hr, hg, hb);
+    float aH = wh * (highSat / 100.0f) * 0.35f;
+    float aS = ws * (shadowSat / 100.0f) * 0.35f;
 
-    float sr, sg, sb;
-    HSLtoRGB(shadowHue, clampf(shadowSat / 100.0f), 0.5f, sr, sg, sb);
-
-    float r = in.r + (highWeight * (hr - 0.5f) + shadowWeight * (sr - 0.5f)) * 0.4f;
-    float g = in.g + (highWeight * (hg - 0.5f) + shadowWeight * (sg - 0.5f)) * 0.4f;
-    float b = in.b + (highWeight * (hb - 0.5f) + shadowWeight * (sb - 0.5f)) * 0.4f;
+    float r = in.r + aH * (hr - hy) + aS * (sr - sy);
+    float g = in.g + aH * (hg - hy) + aS * (sg - sy);
+    float b = in.b + aH * (hb - hy) + aS * (sb - sy);
 
     float mix = clampf(intensity / 100.0f);
-    r = in.r + mix * (r - in.r);
-    g = in.g + mix * (g - in.g);
-    b = in.b + mix * (b - in.b);
-
+    r = lerpf(in.r, r, mix); g = lerpf(in.g, g, mix); b = lerpf(in.b, b, mix);
     return RGBColor(clampf(r), clampf(g), clampf(b), in.a);
 }
 
 // ---------------------------------------------------------------------
-// Skin Tone Protection & Vector Correction
+// Skin Tones
 // ---------------------------------------------------------------------
+float SkinMask(float r, float g, float b) {
+    float h, s, v;
+    RGBtoHSV(clampf(r), clampf(g), clampf(b), h, s, v);
+    float wHue = HueWindowWeight(h, 22.0f, 26.0f);
+    float wSat = smoothstepf(0.06f, 0.18f, s) * (1.0f - smoothstepf(0.62f, 0.90f, s));
+    float wVal = smoothstepf(0.10f, 0.28f, v) * (1.0f - smoothstepf(0.95f, 1.0f, v));
+    return wHue * wSat * wVal;
+}
 
-RGBColor ApplySkinToneProtection(
-    const RGBColor& original,
-    const RGBColor& graded,
-    float skinProtection,
-    float skinHueShift,
-    float skinSmoothness,
-    float intensity
-) {
-    float h, s, l;
-    RGBtoHSL(original.r, original.g, original.b, h, s, l);
+RGBColor ApplySkinTones(const RGBColor& base, const RGBColor& graded, float skinProtection, float skinHueShift,
+                        float skinSmoothness, float intensity) {
+    float mask = SkinMask(base.r, base.g, base.b);
+    if (mask <= 1e-4f) return graded;
 
-    // Standard human skin hue vector: 15° to 45° in HSL
-    float targetHue = 26.0f;
-    float hueDist = std::fabs(h - targetHue);
-    if (hueDist > 180.0f) hueDist = 360.0f - hueDist;
+    float r = graded.r, g = graded.g, b = graded.b;
 
-    // Skin mask confidence
-    float hueConfidence = std::max(0.0f, 1.0f - hueDist / 30.0f);
-    float satConfidence = (s >= 0.12f && s <= 0.75f) ? 1.0f : 0.0f;
-    float lumaConfidence = (l >= 0.18f && l <= 0.88f) ? 1.0f : 0.0f;
+    // 1. Protection: bring skin back towards the normalised base
+    float protect = mask * clampf(skinProtection / 100.0f);
+    r = lerpf(r, base.r, protect);
+    g = lerpf(g, base.g, protect);
+    b = lerpf(b, base.b, protect);
 
-    float skinMask = hueConfidence * satConfidence * lumaConfidence;
-    if (skinMask <= 0.0f) return graded;
-
-    // Protect original skin from aggressive grading
-    float protectMix = skinMask * (skinProtection / 100.0f) * (intensity / 100.0f);
-    float r = (1.0f - protectMix) * graded.r + protectMix * original.r;
-    float g = (1.0f - protectMix) * graded.g + protectMix * original.g;
-    float b = (1.0f - protectMix) * graded.b + protectMix * original.b;
-
-    // Optional Hue shift toward golden/healthy line
-    if (std::abs(skinHueShift) > 1e-4f) {
-        float gh, gs, gl;
-        RGBtoHSL(r, g, b, gh, gs, gl);
-        gh += skinHueShift * 0.2f * skinMask;
-        HSLtoRGB(gh, gs, gl, r, g, b);
+    // 2. Hue shift / smoothness in HSV
+    bool doShift = std::fabs(skinHueShift) > 1e-4f;
+    bool doSmooth = skinSmoothness > 1e-4f;
+    if (doShift || doSmooth) {
+        float h, s, v;
+        RGBtoHSV(clampf(r), clampf(g), clampf(b), h, s, v);
+        if (doShift) {
+            h += skinHueShift * 0.25f * mask;   // +-12.5 degrees max
+        }
+        if (doSmooth) {
+            float k = clampf(skinSmoothness / 100.0f) * mask;
+            s = lerpf(s, 0.38f, 0.5f * k);              // even out blotchy saturation
+            v = lerpf(v, 0.62f + 0.38f * v, 0.35f * k); // gently compress tonal contrast
+        }
+        HSVtoRGB(h, s, v, r, g, b);
     }
 
+    float mix = clampf(intensity / 100.0f);
+    r = lerpf(graded.r, r, mix); g = lerpf(graded.g, g, mix); b = lerpf(graded.b, b, mix);
     return RGBColor(clampf(r), clampf(g), clampf(b), graded.a);
 }
 
 // ---------------------------------------------------------------------
-// Color Punch (Selective Hue Boosting)
+// Colour Punch (six-vector, smooth hue windows)
 // ---------------------------------------------------------------------
+RGBColor ApplyColorPunch(const RGBColor& in, float redBoost, float greenBoost, float blueBoost, float cyanBoost,
+                         float magentaBoost, float yellowBoost, float intensity) {
+    float h, s, v;
+    RGBtoHSV(clampf(in.r), clampf(in.g), clampf(in.b), h, s, v);
+    if (s < 1e-4f) return in;
 
-RGBColor ApplyColorPunch(
-    const RGBColor& in,
-    int preset,
-    float redBoost, float greenBoost, float blueBoost,
-    float cyanBoost, float magentaBoost, float yellowBoost,
-    float intensity
-) {
-    float h, s, l;
-    RGBtoHSL(in.r, in.g, in.b, h, s, l);
+    const float centers[6] = {0.0f, 60.0f, 120.0f, 180.0f, 240.0f, 300.0f};
+    const float boosts[6] = {redBoost, yellowBoost, greenBoost, cyanBoost, blueBoost, magentaBoost};
+    float wsum = 0.0f, boost = 0.0f;
+    for (int i = 0; i < 6; ++i) {
+        float w = HueWindowWeight(h, centers[i], 42.0f);
+        wsum += w;
+        boost += w * boosts[i];
+    }
+    if (wsum > 1e-6f) boost /= wsum;
+    boost /= 100.0f;
 
-    // Preset offsets
-    if (preset == 1) { // Vivid Punch
-        s *= 1.25f;
-    } else if (preset == 2) { // Deep Reds
-        redBoost += 30.0f;
-    } else if (preset == 3) { // Ocean Pop
-        blueBoost += 35.0f; cyanBoost += 25.0f;
-    } else if (preset == 4) { // Foliage Boost
-        greenBoost += 30.0f; yellowBoost += 15.0f;
-    } else if (preset == 5) { // Sunset Glow
-        redBoost += 25.0f; yellowBoost += 35.0f;
+    float r = in.r, g = in.g, b = in.b;
+    float k = std::max(0.0f, 1.0f + boost);
+    ScaleChroma(r, g, b, k);
+    // Tiny luminance "punch" for positive boosts (saturated colours get denser)
+    if (boost > 0.0f) {
+        float dark = 1.0f - 0.08f * boost * s;
+        r *= dark; g *= dark; b *= dark;
     }
 
-    auto getBoostForHue = [&](float hue) -> float {
-        // Red: 345°..15°, Yellow: 45°..75°, Green: 105°..135°
-        // Cyan: 165°..195°, Blue: 225°..255°, Magenta: 285°..315°
-        if (hue >= 330.0f || hue <= 30.0f) return redBoost;
-        if (hue > 30.0f && hue <= 90.0f) return yellowBoost;
-        if (hue > 90.0f && hue <= 150.0f) return greenBoost;
-        if (hue > 150.0f && hue <= 210.0f) return cyanBoost;
-        if (hue > 210.0f && hue <= 270.0f) return blueBoost;
-        return magentaBoost;
-    };
-
-    float boost = getBoostForHue(h) / 100.0f;
-    s = clampf(s * (1.0f + boost));
-
-    float r, g, b;
-    HSLtoRGB(h, s, l, r, g, b);
-
     float mix = clampf(intensity / 100.0f);
-    r = in.r + mix * (r - in.r);
-    g = in.g + mix * (g - in.g);
-    b = in.b + mix * (b - in.b);
-
+    r = lerpf(in.r, r, mix); g = lerpf(in.g, g, mix); b = lerpf(in.b, b, mix);
     return RGBColor(clampf(r), clampf(g), clampf(b), in.a);
 }
 
 // ---------------------------------------------------------------------
 // Advanced Vignette
 // ---------------------------------------------------------------------
+RGBColor ApplyAdvancedVignette(const RGBColor& in, float x_norm, float y_norm, float aspect, float amount, float size,
+                               float feather, float roundness, float centerX, float centerY) {
+    if (std::fabs(amount) < 1e-4f) return in;
 
-RGBColor ApplyAdvancedVignette(
-    const RGBColor& in,
-    float x_norm, float y_norm,
-    float amount, float size, float feather, float roundness,
-    float centerX, float centerY
-) {
-    if (std::abs(amount) < 1e-4f) return in;
-
-    float dx = (x_norm - centerX);
+    float dx = (x_norm - centerX) * aspect;
     float dy = (y_norm - centerY) / std::max(0.1f, roundness);
     float dist = std::sqrt(dx * dx + dy * dy);
 
-    float innerR = size * 0.5f;
-    float outerR = innerR + std::max(0.01f, feather * 0.7f);
+    float innerR = std::max(0.0f, size) * 0.5f;
+    float outerR = innerR + std::max(0.02f, feather * 0.7f);
 
-    float vigFactor = 0.0f;
+    float vig = 0.0f;
     if (dist > innerR) {
-        vigFactor = clampf((dist - innerR) / (outerR - innerR));
-        vigFactor = vigFactor * vigFactor * (3.0f - 2.0f * vigFactor); // Smoothstep
+        vig = clampf((dist - innerR) / (outerR - innerR));
+        vig = vig * vig * (3.0f - 2.0f * vig);
     }
 
-    float falloff = 1.0f + (amount / 100.0f) * vigFactor;
-    return RGBColor(clampf(in.r * falloff), clampf(in.g * falloff), clampf(in.b * falloff), in.a);
+    float a = amount / 100.0f;
+    float falloff = (a < 0.0f) ? (1.0f + a * vig) : (1.0f + a * 0.6f * vig);
+    if (a < 0.0f) {
+        // darkening in linear-ish fashion keeps colour
+        return RGBColor(clampf(in.r * falloff), clampf(in.g * falloff), clampf(in.b * falloff), in.a);
+    }
+    // brightening: lift towards white softly
+    return RGBColor(clampf(lerpf(in.r, 1.0f, a * 0.5f * vig)), clampf(lerpf(in.g, 1.0f, a * 0.5f * vig)),
+                    clampf(lerpf(in.b, 1.0f, a * 0.5f * vig)), in.a);
 }
 
 // ---------------------------------------------------------------------
-// Procedural Film Grain (Zone-weighted)
+// Film Grain
 // ---------------------------------------------------------------------
-
-static float FastHash(int x, int y, int frame) {
-    int n = x * 374761393 + y * 668265263 + frame * 3628273;
-    n = (n ^ (n >> 13)) * 1274126177;
-    return ((n * (n * n * 15731 + 789221) + 1376312589) & 0x7fffffff) / float(0x7fffffff);
+static inline unsigned int HashU(unsigned int x) {
+    x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16;
+    return x;
+}
+static inline float Hash3(int x, int y, int z) {
+    unsigned int h = HashU((unsigned int)x * 0x9E3779B1U ^ HashU((unsigned int)y * 0x85EBCA77U ^ HashU((unsigned int)z * 0xC2B2AE3DU)));
+    return (float)(h & 0x00FFFFFFU) / (float)0x00FFFFFFU; // 0..1
+}
+static inline float ValueNoise(float fx, float fy, int frame, int seed) {
+    int ix = (int)std::floor(fx), iy = (int)std::floor(fy);
+    float tx = fx - ix, ty = fy - iy;
+    tx = tx * tx * (3.0f - 2.0f * tx);
+    ty = ty * ty * (3.0f - 2.0f * ty);
+    int z = frame * 131 + seed;
+    float n00 = Hash3(ix, iy, z),     n10 = Hash3(ix + 1, iy, z);
+    float n01 = Hash3(ix, iy + 1, z), n11 = Hash3(ix + 1, iy + 1, z);
+    float nx0 = lerpf(n00, n10, tx), nx1 = lerpf(n01, n11, tx);
+    return lerpf(nx0, nx1, ty) - 0.5f; // ~ -0.5..0.5
 }
 
-RGBColor ApplyFilmGrain(
-    const RGBColor& in,
-    int pixelX, int pixelY, int frameNumber,
-    int preset, float grainSize, float roughness,
-    float shadowWeight, float midWeight, float highWeight,
-    float intensity
-) {
-    float luma = 0.2126f * in.r + 0.7152f * in.g + 0.0722f * in.b;
-
-    // Real film response: heavy in midtones, reduced in deep shadows & highlights
-    float midZone = 4.0f * luma * (1.0f - luma);
-    float shadowZone = std::pow(1.0f - luma, 2.0f);
-    float highZone = std::pow(luma, 2.0f);
-
-    float response = (shadowZone * shadowWeight + midZone * midWeight + highZone * highWeight) / 100.0f;
-
-    // Granularity hash
-    int sx = static_cast<int>(pixelX / std::max(1.0f, grainSize));
-    int sy = static_cast<int>(pixelY / std::max(1.0f, grainSize));
-    float noise = (FastHash(sx, sy, frameNumber) - 0.5f) * 2.0f;
-
-    float grainDelta = noise * response * (intensity / 100.0f) * 0.12f;
-
-    return RGBColor(
-        clampf(in.r + grainDelta),
-        clampf(in.g + grainDelta),
-        clampf(in.b + grainDelta),
-        in.a
-    );
+void FilmGrainNoise(int px, int py, int frame, const GrainParams& gp, float scale, float& nr, float& ng, float& nb) {
+    float cell = std::max(0.75f, gp.size * scale);
+    float fx = (float)px / cell, fy = (float)py / cell;
+    // Two octaves of smooth value noise (soft, organic clumps) ...
+    float soft = ValueNoise(fx, fy, frame, 11) * 1.9f + ValueNoise(fx * 2.1f + 7.3f, fy * 2.1f + 3.1f, frame, 29) * 0.9f;
+    // ... mixed with hard per-cell noise (sharp silver halide crystals)
+    int cx = (int)std::floor(fx), cy = (int)std::floor(fy);
+    float hard = (Hash3(cx, cy, frame * 131 + 5) - 0.5f) * 1.6f;
+    float rough = clampf(gp.roughness / 100.0f);
+    float n = lerpf(soft, hard, rough);
+    nr = ng = nb = n;
+    if (!gp.monochrome) {
+        float cr = (Hash3(cx, cy, frame * 131 + 71) - 0.5f) * 0.35f;
+        float cb = (Hash3(cx, cy, frame * 131 + 97) - 0.5f) * 0.35f;
+        nr += cr; nb += cb; ng -= 0.5f * (cr + cb);
+    }
 }
 
-// ---------------------------------------------------------------------
-// Optical Halation
-// ---------------------------------------------------------------------
+RGBColor ApplyFilmGrain(const RGBColor& in, int px, int py, int frame, const GrainParams& gp, float scale) {
+    if (gp.intensity <= 1e-4f) return in;
+    float y = clampf(Luma709(in.r, in.g, in.b));
+    float midZone = 4.0f * y * (1.0f - y);
+    float shadowZone = (1.0f - y) * (1.0f - y);
+    float highZone = y * y;
+    float response = (shadowZone * gp.shadows + midZone * gp.midtones + highZone * gp.highlights) / 100.0f;
 
-RGBColor ApplyHalation(
-    const RGBColor& in,
-    const RGBColor& blurredHighs,
-    float threshold, float spread, float smoothness,
-    float innerGlow, float redTint, float intensity
-) {
-    float luma = 0.2126f * in.r + 0.7152f * in.g + 0.0722f * in.b;
-    float threshNorm = threshold / 100.0f;
-
-    if (luma < threshNorm) return in;
-
-    float excess = (luma - threshNorm) / (1.0f - threshNorm + 1e-4f);
-    excess = std::pow(clampf(excess), 1.5f);
-
-    float haloR = blurredHighs.r * (1.0f + redTint * 0.5f);
-    float haloG = blurredHighs.g * 0.35f;
-    float haloB = blurredHighs.b * 0.10f;
-
-    float mix = clampf(intensity / 100.0f) * excess * (innerGlow / 100.0f);
-
-    return RGBColor(
-        clampf(in.r + haloR * mix),
-        clampf(in.g + haloG * mix),
-        clampf(in.b + haloB * mix),
-        in.a
-    );
+    float nr, ng, nb;
+    FilmGrainNoise(px, py, frame, gp, scale, nr, ng, nb);
+    float amp = response * (gp.intensity / 100.0f) * 0.10f;
+    return RGBColor(clampf(in.r + nr * amp), clampf(in.g + ng * amp), clampf(in.b + nb * amp), in.a);
 }
 
 } // namespace Chroma

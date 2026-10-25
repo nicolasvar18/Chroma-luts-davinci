@@ -9,13 +9,20 @@
 #include "ofx/ofxMemory.h"
 #include "ofx/ofxMessage.h"
 #include "ColorScience.h"
+#include "Looks.h"
 #include "LutEngine.h"
+#include "ColorPipeline.h"
+
+#include <mutex>
+#include <vector>
+#include <memory>
+#include <cstdint>
 
 #define kPluginIdentifier "com.chromalab.chromapro"
 #define kPluginVersionMajor 1
-#define kPluginVersionMinor 2
+#define kPluginVersionMinor 4
 
-// Parameter Names
+// Parameter Names (kept stable so existing projects keep their values)
 #define kParamGroupLuts "GroupLUTs"
 #define kParamConversionLut "ConversionLUT"
 #define kParamConversionOutput "ConversionOutput"
@@ -48,9 +55,10 @@
 #define kParamResetBW "ResetBlackWhitePoint"
 
 #define kParamGroupCustom "GroupCustomLUT"
-#define kParamCustomLut "CustomLUTChoice"
+#define kParamCustomLutFolder "CustomLUTFolder"
+#define kParamCustomLutBrowse "CustomLUTBrowse"
+#define kParamCustomLutIndex "CustomLUTIndex"
 #define kParamCustomLutFile "CustomLUTFile"
-#define kParamLoadCustomLut "LoadCustomLUT"
 #define kParamCustomPrevLut "CustomPrevLUT"
 #define kParamCustomNextLut "CustomNextLUT"
 #define kParamCustomIntensity "CustomIntensity"
@@ -117,23 +125,38 @@
 #define kParamHaloIntensity "HaloIntensity"
 
 struct PluginInstance {
-    OfxImageEffectHandle handle;
-    OfxParamSetHandle paramSet;
-    OfxImageClipHandle srcClip;
-    OfxImageClipHandle dstClip;
+    OfxImageEffectHandle handle = nullptr;
+    OfxParamSetHandle paramSet = nullptr;
+    OfxImageClipHandle srcClip = nullptr;
+    OfxImageClipHandle dstClip = nullptr;
 
     // Cached parameter handles
-    OfxParamHandle pConvLut, pConvOut, pCreatLut, pLutInt;
-    OfxParamHandle pBasicEnable, pExp, pTemp, pTint, pSat, pCont, pHigh, pFade, pRich, pBleach, pBasicInt;
-    OfxParamHandle pBWEnable, pBWPreset, pBP, pWP, pColorMode, pBWInt;
-    OfxParamHandle pCustomLut, pCustomFile, pCustomInt;
-    OfxParamHandle pFinEnable, pFinProfile, pFinInt;
-    OfxParamHandle pSplitEnable, pSplitHighHue, pSplitHighSat, pSplitShadowHue, pSplitShadowSat, pSplitBalance, pSplitInt;
-    OfxParamHandle pSkinEnable, pSkinPreset, pSkinProtect, pSkinHueShift, pSkinSmooth, pSkinInt;
-    OfxParamHandle pPunchEnable, pPunchPreset, pRedBoost, pGreenBoost, pBlueBoost, pCyanBoost, pMagBoost, pYelBoost, pPunchInt;
-    OfxParamHandle pVigEnable, pVigAmount, pVigSize, pVigFeather, pVigRound, pVigCX, pVigCY;
-    OfxParamHandle pGrainEnable, pGrainPreset, pGrainSize, pGrainRough, pGrainShad, pGrainMid, pGrainHigh, pGrainInt;
-    OfxParamHandle pHaloEnable, pHaloPreset, pHaloThresh, pHaloSpread, pHaloSmooth, pHaloInner, pHaloInt;
+    OfxParamHandle pConvLut = nullptr, pConvOut = nullptr, pCreatLut = nullptr, pLutInt = nullptr;
+    OfxParamHandle pBasicEnable = nullptr, pExp = nullptr, pTemp = nullptr, pTint = nullptr, pSat = nullptr, pCont = nullptr,
+                   pHigh = nullptr, pFade = nullptr, pRich = nullptr, pBleach = nullptr, pBasicInt = nullptr;
+    OfxParamHandle pBWEnable = nullptr, pBWPreset = nullptr, pBP = nullptr, pWP = nullptr, pColorMode = nullptr, pBWInt = nullptr;
+    OfxParamHandle pCustomFolder = nullptr, pCustomIndex = nullptr, pCustomFile = nullptr, pCustomInt = nullptr;
+    OfxParamHandle pFinEnable = nullptr, pFinProfile = nullptr, pFinInt = nullptr;
+    OfxParamHandle pSplitEnable = nullptr, pSplitHighHue = nullptr, pSplitHighSat = nullptr, pSplitShadowHue = nullptr,
+                   pSplitShadowSat = nullptr, pSplitBalance = nullptr, pSplitInt = nullptr;
+    OfxParamHandle pSkinEnable = nullptr, pSkinPreset = nullptr, pSkinProtect = nullptr, pSkinHueShift = nullptr,
+                   pSkinSmooth = nullptr, pSkinInt = nullptr;
+    OfxParamHandle pPunchEnable = nullptr, pPunchPreset = nullptr, pRedBoost = nullptr, pGreenBoost = nullptr, pBlueBoost = nullptr,
+                   pCyanBoost = nullptr, pMagBoost = nullptr, pYelBoost = nullptr, pPunchInt = nullptr;
+    OfxParamHandle pVigEnable = nullptr, pVigAmount = nullptr, pVigSize = nullptr, pVigFeather = nullptr, pVigRound = nullptr,
+                   pVigCX = nullptr, pVigCY = nullptr;
+    OfxParamHandle pGrainEnable = nullptr, pGrainPreset = nullptr, pGrainSize = nullptr, pGrainRough = nullptr, pGrainShad = nullptr,
+                   pGrainMid = nullptr, pGrainHigh = nullptr, pGrainInt = nullptr;
+    OfxParamHandle pHaloEnable = nullptr, pHaloPreset = nullptr, pHaloThresh = nullptr, pHaloSpread = nullptr, pHaloSmooth = nullptr,
+                   pHaloInner = nullptr, pHaloInt = nullptr;
+
+    // Baked colour LUT cache (keyed by parameter hash)
+    struct BakedEntry {
+        std::uint64_t key = 0;
+        std::shared_ptr<Chroma::Lut3D> lut;
+    };
+    std::mutex cacheMutex;
+    std::vector<BakedEntry> bakedCache;
 };
 
 #endif

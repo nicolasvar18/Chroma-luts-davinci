@@ -1,0 +1,8 @@
+{
+  global:
+    OfxGetPlugin;
+    OfxGetNumberOfPlugins;
+    OfxSetHost;
+  local:
+    *;
+};

@@ -35,7 +35,7 @@ fi
 mkdir -p "${RESOLVE_LUT_DIR}/ChromaPro"
 
 # 2. Instalar LUTs
-echo "[+] Instalando 30 Conversion LUTs (Apple iPhone Log, Sony, Canon...)..."
+echo "[+] Instalando 51 Conversion LUTs (Apple iPhone Log, Sony, Canon, ARRI, RED...)..."
 echo "[+] Instalando 65 Creative LUTs (Commercial, Ethereal Green, Cinema Warm...)..."
 echo "[+] Instalando 13 Finishing Profiles..."
 

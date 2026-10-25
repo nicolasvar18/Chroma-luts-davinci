@@ -4,12 +4,15 @@ on:
   push:
     tags:
       - 'v*'
+    branches:
+      - main
+  pull_request:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. v1.0.0)'
+        description: 'Release version (e.g. v1.0.4)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.0.4'
 
 permissions:
   contents: write
@@ -27,24 +30,25 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Generate LUTs & Package Resources
-        run: |
-          python tools/generate_all_luts.py
-          python tools/package_bundle.py
-
-      - name: Compile Native Windows OpenFX Plugin
+      - name: Compile Native Windows OpenFX Plugin + Tools
         shell: bash
         run: |
-          mkdir -p build && cd build
-          cmake -DCMAKE_BUILD_TYPE=Release ..
-          cmake --build . --config Release
-          cd ..
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release
+
+      - name: Run Colour Engine Self-Tests
+        shell: bash
+        run: |
+          ctest --test-dir build -C Release -E chroma_gputest --output-on-failure
+
+      - name: Regenerate LUTs & Package Resources
+        shell: bash
+        run: |
+          ./build/Release/chroma_lutgen.exe assets/LUTs
+          ./build/Release/chroma_lutgen.exe --update-dctl dctl/Chroma_Pro.dctl
+          python tools/package_bundle.py
           mkdir -p dist/ChromaPro.ofx.bundle/Contents/Win64
-          if [ -f build/Release/ChromaPro.ofx ]; then
-            cp build/Release/ChromaPro.ofx dist/ChromaPro.ofx.bundle/Contents/Win64/
-          elif [ -f build/ChromaPro.ofx ]; then
-            cp build/ChromaPro.ofx dist/ChromaPro.ofx.bundle/Contents/Win64/
-          fi
+          cp build/Release/ChromaPro.ofx dist/ChromaPro.ofx.bundle/Contents/Win64/
 
       - name: Install PyInstaller
         run: pip install pyinstaller
@@ -71,17 +75,20 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Generate LUTs & Package Resources
-        run: |
-          python3 tools/generate_all_luts.py
-          python3 tools/package_bundle.py
-
       - name: "Compile Native macOS OpenFX Plugin (Universal 2: Apple Silicon + Intel)"
         run: |
-          mkdir -p build && cd build
-          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" ..
-          cmake --build . --config Release
-          cd ..
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          cmake --build build --config Release -j3
+
+      - name: Run Colour Engine Self-Tests
+        run: |
+          ctest --test-dir build -E chroma_gputest --output-on-failure
+
+      - name: Regenerate LUTs & Package Resources
+        run: |
+          ./build/chroma_lutgen assets/LUTs
+          ./build/chroma_lutgen --update-dctl dctl/Chroma_Pro.dctl
+          python3 tools/package_bundle.py
           mkdir -p dist/ChromaPro.ofx.bundle/Contents/MacOS
           cp build/ChromaPro.ofx dist/ChromaPro.ofx.bundle/Contents/MacOS/
 
@@ -114,17 +121,20 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Generate LUTs & Package Resources
-        run: |
-          python3 tools/generate_all_luts.py
-          python3 tools/package_bundle.py
-
       - name: Compile Native Linux OpenFX Plugin
         run: |
-          mkdir -p build && cd build
-          cmake -DCMAKE_BUILD_TYPE=Release ..
-          cmake --build . --config Release
-          cd ..
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j4
+
+      - name: Run Colour Engine Self-Tests
+        run: |
+          ctest --test-dir build -E chroma_gputest --output-on-failure
+
+      - name: Regenerate LUTs & Package Resources
+        run: |
+          ./build/chroma_lutgen assets/LUTs
+          ./build/chroma_lutgen --update-dctl dctl/Chroma_Pro.dctl
+          python3 tools/package_bundle.py
           mkdir -p dist/ChromaPro.ofx.bundle/Contents/Linux-x86-64
           cp build/ChromaPro.ofx dist/ChromaPro.ofx.bundle/Contents/Linux-x86-64/
 
@@ -147,6 +157,7 @@ jobs:
 
   create-release:
     name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: [build-windows, build-macos, build-linux]
     runs-on: ubuntu-latest
     steps:
@@ -187,27 +198,21 @@ jobs:
           generate_release_notes: true
           body: |
             ## 🎨 Chroma Pro for DaVinci Resolve — ${{ steps.vars.outputs.tag }}
-            
-            Descarga directa de los instaladores en 1 solo clic (sin necesidad de clonar ni descargar el código fuente):
 
-            ### 📥 Descargas Disponibles
-            * **Windows**: [`ChromaPro_Windows_Setup.exe`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_Windows_Setup.exe) (Doble clic para instalar automáticamente)
-            * **macOS**: [`ChromaPro_macOS.zip`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_macOS.zip) (Incluye binario Universal 2 Apple Silicon / Intel)
+            ### 📥 Descargas
+            * **Windows**: [`ChromaPro_Windows_Setup.exe`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_Windows_Setup.exe)
+            * **macOS**: [`ChromaPro_macOS.zip`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_macOS.zip) (Universal 2: Apple Silicon / Intel)
             * **Linux**: [`ChromaPro_Linux.tar.gz`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_Linux.tar.gz)
 
-            ###  Nota importante para macOS (Gatekeeper)
-            Si macOS muestra el aviso *"ChromaPro está dañado y debería trasladarse al basurero"* debido a la cuarentena de Apple, abre la Terminal y ejecuta:
+            ### 🍎 Nota para macOS (Gatekeeper)
             ```bash
             xattr -cr ~/Downloads/ChromaPro_macOS
             ```
-            *(O escribe `xattr -cr ` en la Terminal y arrastra la carpeta descargada a la ventana)*.
 
-            ### ✨ Contenido Incluido
-            * **OpenFX Plugin**: Aparece en **Effects -> Library** bajo la sección **Color** para arrastrar directamente a los nodos.
-            * **30 LUTs de Conversión de Cámara**: Soporte de alta fidelidad para **Apple iPhone Log (iPhone 15/16 Pro)**, Sony S-Log3/2, Canon C-Log 1/2/3, Panasonic V-Log, Blackmagic Film, Fuji, DJI, ARRI, RED.
-            * **65 LUTs Creativas**: Commercial, Ethereal Green, Cinema Warm, Cinema Blue, Terra Tones, Signature.
-            * **13 Finishing Profiles**: Perfiles maestros de acabado Hollywood.
-            * **Plugin DCTL con Aceleración GPU**: Todos los 11 módulos interactivos en tiempo real.
+            ### ✨ Contenido
+            * **Plugin OpenFX con render GPU** (Metal en macOS, OpenCL en Windows/Linux; Effects Library → Color): conversión de cámara Log → Rec.709, 65 looks creativos, 13 perfiles de acabado, skin tones, split toning, color punch, viñeta, grano y halación real con desenfoque.
+            * **51 LUTs de conversión** (17 perfiles × Gamma 2.4 / Gamma 2.2 / sRGB), **65 LUTs creativas** y **13 Finishing** en `.cube` 33³.
+            * **DCTL GPU** con el mismo motor de color (Metal / CUDA / OpenCL).
           files: |
             release_assets/ChromaPro_Windows_Setup.exe
             release_assets/ChromaPro_macOS.zip
