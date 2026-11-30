@@ -9,6 +9,8 @@ echo.
 set "SCRIPT_DIR=%~dp0"
 set "BASE_DIR=%SCRIPT_DIR%.."
 set "RESOLVE_LUT_DIR=%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\LUT"
+set "RESOLVE_SCRIPTS_COLOR=%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\Fusion\Scripts\Color"
+set "RESOLVE_SCRIPTS_UTIL=%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\Fusion\Scripts\Utility"
 set "OFX_SYSTEM_DIR=C:\Program Files\Common Files\OFX\Plugins"
 
 echo [*] Configurando directorios de instalacion en DaVinci Resolve...
@@ -22,7 +24,7 @@ if not exist "%RESOLVE_LUT_DIR%" (
 set "TARGET_CHROMA_DIR=%RESOLVE_LUT_DIR%\ChromaPro"
 echo [+] Instalando 51 Conversion LUTs (Apple iPhone Log, Sony, Canon, ARRI, RED, etc.)...
 echo [+] Instalando 65 Creative LUTs (Commercial, Ethereal Green, Cinema Warm...)...
-echo [+] Instalando 13 Finishing Profiles...
+echo [+] Instalando 16 Movie References + 13 Finishing Profiles...
 
 if exist "%BASE_DIR%\dist\DaVinci_Resolve_Pack\LUT\ChromaPro" (
     xcopy /E /I /Y /Q "%BASE_DIR%\dist\DaVinci_Resolve_Pack\LUT\ChromaPro" "%TARGET_CHROMA_DIR%" >nul
@@ -39,6 +41,17 @@ if exist "%BASE_DIR%\dctl\Chroma_Pro.dctl" (
     copy /Y "%BASE_DIR%\dctl\Chroma_Pro.dctl" "%RESOLVE_LUT_DIR%\Chroma_Pro.dctl" >nul
     echo [OK] Plugin DCTL con aceleracion GPU instalado en:
     echo      "%RESOLVE_LUT_DIR%\Chroma_Pro.dctl"
+)
+
+REM 2b. Instalar Script de Flujo Multicapa ChromaPro_Studio_Workflow.py
+set "WORKFLOW_SRC=%BASE_DIR%\tools\ChromaPro_Studio_Workflow.py"
+if not exist "%WORKFLOW_SRC%" set "WORKFLOW_SRC=%BASE_DIR%\dist\DaVinci_Resolve_Pack\Scripts\ChromaPro_Studio_Workflow.py"
+if exist "%WORKFLOW_SRC%" (
+    mkdir "%RESOLVE_SCRIPTS_COLOR%" 2>nul
+    mkdir "%RESOLVE_SCRIPTS_UTIL%" 2>nul
+    copy /Y "%WORKFLOW_SRC%" "%RESOLVE_SCRIPTS_COLOR%\ChromaPro_Studio_Workflow.py" >nul
+    copy /Y "%WORKFLOW_SRC%" "%RESOLVE_SCRIPTS_UTIL%\ChromaPro_Studio_Workflow.py" >nul
+    echo [OK] ChromaPro Studio Workflow instalado en Scripts\Color y Scripts\Utility
 )
 
 REM 3. Intentar instalar OpenFX Bundle a nivel de sistema si existen permisos

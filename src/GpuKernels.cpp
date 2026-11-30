@@ -23,7 +23,7 @@ typedef struct {
     float grainSize, grainRough, grainShad, grainMid, grainHigh, grainInt, grainScale;
 
     int doHalo;
-    float haloThresh, haloSoft, haloRadiusPx, haloInner, haloAmount;
+    float haloThresh, haloSoft, haloRadiusPx, haloInner, haloAmount, haloDiff;
 } ChromaParams;
 
 static inline float cp_clamp01(float v) { return fmin(1.0f, fmax(0.0f, v)); }
@@ -211,10 +211,11 @@ static inline void cp_halo_composite_pixel(GLOBAL float* dst, GLOBAL const float
     float luma = cp_luma(px[0], px[1], px[2]);
     float localMask = cp_smoothstep(p.haloThresh - p.haloSoft, p.haloThresh + p.haloSoft * 0.5f, luma);
     float tint[3]; tint[0] = 1.0f; tint[1] = 0.30f; tint[2] = 0.08f;
+    float diffTint[3]; diffTint[0] = 1.0f; diffTint[1] = 0.96f; diffTint[2] = 0.90f;
     float gl[3]; gl[0] = glow.x; gl[1] = glow.y; gl[2] = glow.z;
     for (int ch = 0; ch < 3; ++ch) {
         float g = gl[ch] * (1.0f - 0.5f * p.haloInner) + p.haloInner * 0.5f * fmax(gl[ch], px[ch] * localMask);
-        float add = cp_clamp01(g * p.haloAmount * tint[ch]);
+        float add = cp_clamp01(g * p.haloAmount * tint[ch] + gl[ch] * p.haloDiff * diffTint[ch]);
         px[ch] = cp_clamp01(1.0f - (1.0f - px[ch]) * (1.0f - add));
     }
 }

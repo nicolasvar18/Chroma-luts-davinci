@@ -1047,8 +1047,8 @@ int main(int argc, char **argv) {
         st = Render(pl, inst.get(), grey, greyOut);
         const float *c = greyOut.At(kW / 2, kH / 2);
         float v = Luma(c);
-        bool greyOk = st == kOfxStatOK && std::fabs(v - 0.41f) <= 0.03f && std::fabs(c[0] - c[2]) < 0.02f;
-        Report("(b) Apple Log mid grey 0.488 -> ~0.41", greyOk,
+        bool greyOk = st == kOfxStatOK && std::fabs(v - 0.42f) <= 0.03f && std::fabs(c[0] - c[2]) < 0.02f;
+        Report("(b) Apple Log mid grey 0.488 -> ~0.42", greyOk,
                Fmt("render=%s rgb=(%.4f, %.4f, %.4f) luma=%.4f", StatName(st), c[0], c[1], c[2], v));
     }
 
@@ -1168,14 +1168,16 @@ int main(int argc, char **argv) {
     {
         auto applyBaseline = [&]() {
             ResetParams(inst.get());
-            for (const char *en : {"BasicEnable", "BWEnable", "FinishingEnable", "SplitEnable", "SkinEnable", "PunchEnable", "VigEnable", "GrainEnable", "HaloEnable"})
+            for (const char *en : {"MovieEnable", "BasicEnable", "BWEnable", "FinishingEnable", "SplitEnable", "SkinEnable", "PunchEnable", "VigEnable", "GrainEnable", "HaloEnable"})
                 SetParamI(inst.get(), en, 1);
             SetParamI(inst.get(), "ConversionLUT", 2);
+            SetParamI(inst.get(), "MovieReference", 1);
             SetParamD(inst.get(), "Contrast", 1.1);
             SetParamD(inst.get(), "BlackPoint", 10.0);
             SetParamI(inst.get(), "CreativeLUT", 5);
             SetParamI(inst.get(), "FinishingProfile", 2);
             SetParamD(inst.get(), "SplitHighSat", 30.0);
+            SetParamD(inst.get(), "SplitMidSat", 25.0);
             SetParamD(inst.get(), "SplitShadowSat", 30.0);
             SetParamD(inst.get(), "SkinProtection", 30.0);
             SetParamD(inst.get(), "SkinHueShift", 10.0);
@@ -1203,6 +1205,7 @@ int main(int argc, char **argv) {
         for (const auto &d : desc.paramSet.descriptors) {
             if (d.type == kOfxParamTypeGroup || d.type == kOfxParamTypePushButton || d.type == kOfxParamTypeString) continue;
             if (d.name == "CustomIntensity" || d.name == "CustomLUTIndex") continue; // need an actual .cube file
+            if (d.name.rfind("Ai", 0) == 0) continue; // AI assistant settings do not touch the picture by themselves
             applyBaseline();
             OfxParamStruct *prm = Param(inst.get(), d.name.c_str());
             if (!prm) continue;
@@ -1240,6 +1243,43 @@ int main(int argc, char **argv) {
         if (!dead.empty()) { detail += "; NO EFFECT: "; for (auto &n : dead) detail += n + " "; }
         if (!errors.empty()) { detail += "; ERRORS: "; for (auto &n : errors) detail += n + " "; }
         Report("(i) parameter sweep: every control changes the picture", st0 == kOfxStatOK && dead.empty() && errors.empty(), detail);
+        ResetParams(inst.get());
+    }
+
+    // (j) AI assistant buttons without network access -----------------------------
+    {
+        auto getS = [&](const char *name) -> std::string {
+            OfxParamStruct *p = Param(inst.get(), name);
+            char *v = nullptr;
+            if (p) gParamSuite.paramGetValue(p, &v);
+            return v ? std::string(v) : std::string();
+        };
+        auto setS = [&](const char *name, const char *v) {
+            OfxParamStruct *p = Param(inst.get(), name);
+            if (p) gParamSuite.paramSetValue(p, v);
+        };
+        ResetParams(inst.get());
+        setS("AiApiKey", "");
+        setS("AiBaseUrl", "http://127.0.0.1:9/v1");   // a saved key on this machine must never reach a real server from the test
+        OfxStatus st = InstanceChanged(pl, inst.get(), "AiTestConnection");
+        std::string status = getS("AiStatus");
+        bool noKeyMsg = status.find("key") != std::string::npos || status.find("clave") != std::string::npos ||
+                        status.find("failed") != std::string::npos || status.find("Fallo") != std::string::npos;
+        Report("(j) AiTestConnection without key reports missing key (or fails offline)", st == kOfxStatOK && noKeyMsg, status);
+
+        setS("AiApiKey", "test-key-not-real");
+        setS("AiBaseUrl", "http://127.0.0.1:9/v1");   // nothing listens here: must fail fast and cleanly
+        st = InstanceChanged(pl, inst.get(), "AiTestConnection");
+        status = getS("AiStatus");
+        bool failedMsg = status.find("failed") != std::string::npos || status.find("Fallo") != std::string::npos;
+        Report("(j) AiTestConnection against a closed port fails cleanly", st == kOfxStatOK && failedMsg, status);
+
+        st = InstanceChanged(pl, inst.get(), "AiAnalyze");
+        status = getS("AiStatus");
+        bool analyzeHandled = status.find("failed") != std::string::npos || status.find("Fallo") != std::string::npos ||
+                              status.find("frame") != std::string::npos;
+        Report("(j) AiAnalyze against a closed port fails cleanly (frame grabbed via clipGetImage)", st == kOfxStatOK && analyzeHandled, status);
+        setS("AiApiKey", "");
         ResetParams(inst.get());
     }
 

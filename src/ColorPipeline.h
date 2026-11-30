@@ -32,6 +32,15 @@ struct ColorPipelineParams {
     int creativeLook = 0;
     float creativeIntensity = 100.0f;
 
+    // Movie reference look (1..16), intensity 0..200
+    bool movieEnable = true;
+    int movieReference = 0;
+    float movieIntensity = 100.0f;
+    float movieWarmth = 0.0f;          // -50..50
+    float movieSkinProtect = 75.0f;     // 0..100
+    float movieHighlightRoll = 30.0f;   // 0..100
+    float movieShadowLift = 0.0f;       // -50..50
+
     // Custom LUT
     std::shared_ptr<Lut3D> customLut;
     std::string customLutPath;
@@ -45,8 +54,10 @@ struct ColorPipelineParams {
     // Split toning
     bool splitEnable = true;
     float splitHighHue = 40.0f, splitHighSat = 0.0f;
+    float splitMidHue = 35.0f, splitMidSat = 0.0f;
     float splitShadowHue = 210.0f, splitShadowSat = 0.0f;
     float splitBalance = 0.0f, splitIntensity = 100.0f;
+    float filmDensity = 0.0f;
 
     // Skin tones
     bool skinEnable = true;
@@ -63,6 +74,7 @@ struct ColorPipelineParams {
     bool DoBasic() const;
     bool DoBW() const;
     bool DoCreative() const { return creativeLook > 0 && creativeIntensity > 1e-3f; }
+    bool DoMovie() const { return movieEnable && movieReference > 0 && movieIntensity > 1e-3f; }
     bool DoCustom() const { return customLut && customLut->IsLoaded() && customIntensity > 1e-3f; }
     bool DoFinishing() const { return finishingEnable && finishingProfile > 0 && finishingIntensity > 1e-3f; }
     bool DoSplit() const;
@@ -83,6 +95,7 @@ public:
 private:
     ColorPipelineParams m_p;
     LookParams m_creative;
+    LookParams m_movie;
     LookParams m_finishing;
 };
 

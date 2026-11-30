@@ -24,8 +24,8 @@ struct DeviceState {
     id<MTLComputePipelineState> mainPso = nil, extractPso = nil, blurPso = nil, compositePso = nil;
     struct LutEntry { std::uint64_t key; id<MTLBuffer> buffer; };
     std::vector<LutEntry> luts;
-    id<MTLBuffer> haloA = nil, haloB = nil;
-    size_t haloBytes = 0;
+    struct HaloPair { id<MTLBuffer> a = nil, b = nil; size_t bytes = 0; bool inUse = false; };
+    std::vector<HaloPair> haloPool;
     bool ok = false;
     std::string error;
 };
@@ -136,20 +136,53 @@ bool MetalRenderFrame(void* commandQueue, const void* srcBuffer, void* dstBuffer
         [enc setBytes:&params length:sizeof(params) atIndex:3];
         Dispatch(enc, st->mainPso, W, H);
 
+        int haloPoolIdx = -1;
         if (p.doHalo && W >= 4 && H >= 4) {
             int ds = std::max(1, std::min(8, (int)std::lround(p.haloRadiusPx / 6.0f)));
             int sw = std::max(2, (W + ds - 1) / ds), sh = std::max(2, (H + ds - 1) / ds);
             int rLow = std::max(1, (int)std::lround(p.haloRadiusPx / ds / 2.0f));
             size_t bytes = (size_t)sw * sh * sizeof(float) * 4;
+            id<MTLBuffer> A = nil, B = nil;
             {
                 std::lock_guard<std::mutex> lock(gMutex);
-                if (st->haloBytes < bytes || !st->haloA || !st->haloB) {
-                    st->haloA = [device newBufferWithLength:bytes options:MTLResourceStorageModePrivate];
-                    st->haloB = [device newBufferWithLength:bytes options:MTLResourceStorageModePrivate];
-                    st->haloBytes = bytes;
+                for (size_t i = 0; i < st->haloPool.size(); ++i) {
+                    if (!st->haloPool[i].inUse && st->haloPool[i].bytes >= bytes) {
+                        st->haloPool[i].inUse = true;
+                        haloPoolIdx = (int)i;
+                        A = st->haloPool[i].a; B = st->haloPool[i].b;
+                        break;
+                    }
+                }
+                if (haloPoolIdx < 0) {
+                    for (size_t i = 0; i < st->haloPool.size(); ++i) {
+                        if (!st->haloPool[i].inUse) {
+                            st->haloPool[i].a = [device newBufferWithLength:bytes options:MTLResourceStorageModePrivate];
+                            st->haloPool[i].b = [device newBufferWithLength:bytes options:MTLResourceStorageModePrivate];
+                            st->haloPool[i].bytes = bytes;
+                            st->haloPool[i].inUse = true;
+                            haloPoolIdx = (int)i;
+                            A = st->haloPool[i].a; B = st->haloPool[i].b;
+                            break;
+                        }
+                    }
+                }
+                if (haloPoolIdx < 0) {
+                    DeviceState::HaloPair hp;
+                    hp.a = [device newBufferWithLength:bytes options:MTLResourceStorageModePrivate];
+                    hp.b = [device newBufferWithLength:bytes options:MTLResourceStorageModePrivate];
+                    hp.bytes = bytes;
+                    hp.inUse = true;
+                    st->haloPool.push_back(hp);
+                    haloPoolIdx = (int)st->haloPool.size() - 1;
+                    A = hp.a; B = hp.b;
                 }
             }
-            id<MTLBuffer> A = st->haloA, B = st->haloB;
+            if (!A || !B) {
+                std::lock_guard<std::mutex> lock(gMutex);
+                if (haloPoolIdx >= 0) st->haloPool[haloPoolIdx].inUse = false;
+                if (error) *error = "Metal halation buffer allocation failed";
+                return false;
+            }
             HaloArgs ha{ds, sw, sh, rLow, 1};
 
             [enc setComputePipelineState:st->extractPso];
@@ -184,10 +217,48 @@ bool MetalRenderFrame(void* commandQueue, const void* srcBuffer, void* dstBuffer
         [enc endEncoding];
         [cmd commit];
         [cmd waitUntilCompleted];
+        if (haloPoolIdx >= 0) {
+            std::lock_guard<std::mutex> lock(gMutex);
+            st->haloPool[haloPoolIdx].inUse = false;
+        }
         if (cmd.error) {
             if (error) *error = [[cmd.error localizedDescription] UTF8String];
             return false;
         }
+        return true;
+    }
+}
+
+bool MetalReadBuffer(void* commandQueue, const void* buffer, size_t bytes, std::vector<float>& out) {
+    @autoreleasepool {
+        id<MTLCommandQueue> queue = (__bridge id<MTLCommandQueue>)commandQueue;
+        id<MTLBuffer> buf = (__bridge id<MTLBuffer>)buffer;
+        if (!queue || !buf) return false;
+        bytes = std::min(bytes, (size_t)buf.length);
+        if (bytes == 0) return false;
+        id<MTLBuffer> readable = buf;
+        if (buf.storageMode == MTLStorageModePrivate) {
+            readable = [queue.device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
+            if (!readable) return false;
+            id<MTLCommandBuffer> cmd = [queue commandBuffer];
+            id<MTLBlitCommandEncoder> blit = [cmd blitCommandEncoder];
+            [blit copyFromBuffer:buf sourceOffset:0 toBuffer:readable destinationOffset:0 size:bytes];
+            [blit endEncoding];
+            [cmd commit];
+            [cmd waitUntilCompleted];
+        }
+#if !TARGET_OS_IPHONE
+        else if (buf.storageMode == MTLStorageModeManaged) {
+            id<MTLCommandBuffer> cmd = [queue commandBuffer];
+            id<MTLBlitCommandEncoder> blit = [cmd blitCommandEncoder];
+            [blit synchronizeResource:buf];
+            [blit endEncoding];
+            [cmd commit];
+            [cmd waitUntilCompleted];
+        }
+#endif
+        out.resize(bytes / sizeof(float));
+        memcpy(out.data(), [readable contents], out.size() * sizeof(float));
         return true;
     }
 }

@@ -20,7 +20,7 @@
 
 #define kPluginIdentifier "com.chromalab.chromapro"
 #define kPluginVersionMajor 1
-#define kPluginVersionMinor 4
+#define kPluginVersionMinor 5
 
 // Parameter Names (kept stable so existing projects keep their values)
 #define kParamGroupLuts "GroupLUTs"
@@ -31,6 +31,16 @@
 #define kParamNextLut "NextLUT"
 #define kParamLutIntensity "LutIntensity"
 
+#define kParamGroupMovie "GroupMovieReferences"
+#define kParamMovieEnable "MovieEnable"
+#define kParamMovieRef "MovieReference"
+#define kParamMovieIntensity "MovieIntensity"
+#define kParamMovieWarmth "MovieWarmth"
+#define kParamMovieSkinProtect "MovieSkinProtect"
+#define kParamMovieHighlightRoll "MovieHighlightRoll"
+#define kParamMovieShadowLift "MovieShadowLift"
+#define kParamMovieAutoMatch "MovieAutoMatch"
+
 #define kParamGroupBasic "GroupBasicAdjustments"
 #define kParamBasicEnable "BasicEnable"
 #define kParamExposure "Exposure"
@@ -39,6 +49,8 @@
 #define kParamSaturation "Saturation"
 #define kParamContrast "Contrast"
 #define kParamHighlights "Highlights"
+#define kParamShadows "Shadows"
+#define kParamMidtones "Midtones"
 #define kParamFade "Fade"
 #define kParamColourRichness "ColourRichness"
 #define kParamBleachBypass "BleachBypass"
@@ -72,9 +84,12 @@
 #define kParamSplitEnable "SplitEnable"
 #define kParamSplitHighHue "SplitHighHue"
 #define kParamSplitHighSat "SplitHighSat"
+#define kParamSplitMidHue "SplitMidHue"
+#define kParamSplitMidSat "SplitMidSat"
 #define kParamSplitShadowHue "SplitShadowHue"
 #define kParamSplitShadowSat "SplitShadowSat"
 #define kParamSplitBalance "SplitBalance"
+#define kParamFilmDensity "FilmDensity"
 #define kParamSplitIntensity "SplitIntensity"
 
 #define kParamGroupSkin "GroupSkinTones"
@@ -122,7 +137,24 @@
 #define kParamHaloSpread "HaloSpread"
 #define kParamHaloSmoothness "HaloSmoothness"
 #define kParamHaloInnerGlow "HaloInnerGlow"
+#define kParamHaloDiffusion "HaloDiffusion"
 #define kParamHaloIntensity "HaloIntensity"
+
+#define kParamGroupAi "GroupAiAssistant"
+#define kParamAiProvider "AiProvider"
+#define kParamAiKey "AiApiKey"
+#define kParamAiBaseUrl "AiBaseUrl"
+#define kParamAiModel "AiModel"
+#define kParamAiStyle "AiStyle"
+#define kParamAiContext "AiContext"
+#define kParamAiPreview "AiSendPreview"
+#define kParamAiTest "AiTestConnection"
+#define kParamAiAnalyze "AiAnalyze"
+#define kParamAiGeneratePrompt "AiGeneratePrompt"
+#define kParamAiSaveKey "AiSaveKey"
+#define kParamAiStatus "AiStatus"
+
+#include "AiAssistant.h"
 
 struct PluginInstance {
     OfxImageEffectHandle handle = nullptr;
@@ -132,13 +164,15 @@ struct PluginInstance {
 
     // Cached parameter handles
     OfxParamHandle pConvLut = nullptr, pConvOut = nullptr, pCreatLut = nullptr, pLutInt = nullptr;
+    OfxParamHandle pMovieEnable = nullptr, pMovieRef = nullptr, pMovieInt = nullptr, pMovieWarmth = nullptr,
+                   pMovieSkinProtect = nullptr, pMovieHighlightRoll = nullptr, pMovieShadowLift = nullptr;
     OfxParamHandle pBasicEnable = nullptr, pExp = nullptr, pTemp = nullptr, pTint = nullptr, pSat = nullptr, pCont = nullptr,
-                   pHigh = nullptr, pFade = nullptr, pRich = nullptr, pBleach = nullptr, pBasicInt = nullptr;
+                   pHigh = nullptr, pShadows = nullptr, pMidtones = nullptr, pFade = nullptr, pRich = nullptr, pBleach = nullptr, pBasicInt = nullptr;
     OfxParamHandle pBWEnable = nullptr, pBWPreset = nullptr, pBP = nullptr, pWP = nullptr, pColorMode = nullptr, pBWInt = nullptr;
     OfxParamHandle pCustomFolder = nullptr, pCustomIndex = nullptr, pCustomFile = nullptr, pCustomInt = nullptr;
     OfxParamHandle pFinEnable = nullptr, pFinProfile = nullptr, pFinInt = nullptr;
-    OfxParamHandle pSplitEnable = nullptr, pSplitHighHue = nullptr, pSplitHighSat = nullptr, pSplitShadowHue = nullptr,
-                   pSplitShadowSat = nullptr, pSplitBalance = nullptr, pSplitInt = nullptr;
+    OfxParamHandle pSplitEnable = nullptr, pSplitHighHue = nullptr, pSplitHighSat = nullptr, pSplitMidHue = nullptr, pSplitMidSat = nullptr,
+                   pSplitShadowHue = nullptr, pSplitShadowSat = nullptr, pSplitBalance = nullptr, pFilmDensity = nullptr, pSplitInt = nullptr;
     OfxParamHandle pSkinEnable = nullptr, pSkinPreset = nullptr, pSkinProtect = nullptr, pSkinHueShift = nullptr,
                    pSkinSmooth = nullptr, pSkinInt = nullptr;
     OfxParamHandle pPunchEnable = nullptr, pPunchPreset = nullptr, pRedBoost = nullptr, pGreenBoost = nullptr, pBlueBoost = nullptr,
@@ -148,7 +182,16 @@ struct PluginInstance {
     OfxParamHandle pGrainEnable = nullptr, pGrainPreset = nullptr, pGrainSize = nullptr, pGrainRough = nullptr, pGrainShad = nullptr,
                    pGrainMid = nullptr, pGrainHigh = nullptr, pGrainInt = nullptr;
     OfxParamHandle pHaloEnable = nullptr, pHaloPreset = nullptr, pHaloThresh = nullptr, pHaloSpread = nullptr, pHaloSmooth = nullptr,
-                   pHaloInner = nullptr, pHaloInt = nullptr;
+                   pHaloInner = nullptr, pHaloDiff = nullptr, pHaloInt = nullptr;
+
+    OfxParamHandle pAiProvider = nullptr, pAiKey = nullptr, pAiBaseUrl = nullptr, pAiModel = nullptr, pAiStyle = nullptr, pAiContext = nullptr, pAiPreview = nullptr,
+                   pAiStatus = nullptr;
+
+    // AI frame snapshot captured during render (captures automatically on new frames)
+    std::mutex aiMutex;
+    Chroma::FrameSnapshot aiSnapshot;
+    OfxTime aiSnapshotTime = -1e12;
+    bool aiCaptureWanted = true;
 
     // Baked colour LUT cache (keyed by parameter hash)
     struct BakedEntry {

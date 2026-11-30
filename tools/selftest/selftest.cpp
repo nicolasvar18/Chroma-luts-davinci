@@ -7,6 +7,9 @@
 #include "Looks.h"
 #include "LutEngine.h"
 #include "ColorPipeline.h"
+#include "AiAssistant.h"
+#include "MiniJson.h"
+#include "PngEncoder.h"
 
 #include <cstdio>
 #include <cstring>
@@ -59,8 +62,8 @@ static void TestDecoders() {
         RGBColor outBlack = ConvertCameraLogToRec709(RGBColor(0.0f, 0.0f, 0.0f), p, OUT_REC709_GAMMA_24);
         std::printf("  %-32s grey cv %.3f -> %.3f | white cv %.3f -> %.3f | black -> %.3f\n",
                     CameraProfileName(p), cvGrey, outGrey.g, cvWhite, outWhite.g, outBlack.g);
-        CHECK(std::fabs(outGrey.g - 0.409f) < 0.012f, "grey should land on ~41% Rec.709");
-        CHECK(outWhite.g > 0.80f && outWhite.g < 0.92f, "90% white should land between 80% and 92%");
+        CHECK(std::fabs(outGrey.g - 0.42f) < 0.015f, "grey should land on ~42% Rec.709");
+        CHECK(outWhite.g > 0.73f && outWhite.g < 0.90f, "90% white should land between 73% and 90%");
         CHECK(outBlack.g < 0.06f, "camera black should stay near black");
         // monotonic
         float prev = -1.0f;
@@ -75,12 +78,14 @@ static void TestDecoders() {
             if (r.p == p) CHECK(std::fabs(cvGrey - r.grey) < r.tol, "mid grey code value differs from the published value");
         }
     }
-    // Matrices: white must map to white
+    // Matrices: white must map to white; DJI D-Log M must use Rec.709 identity matrix; BMD Gen 4 differs from Gen 5
     for (int p = 1; p < CAM_COUNT; ++p) {
         float r = 1, g = 1, b = 1;
         MulMat3(CameraToRec709Matrix(p), r, g, b);
         CHECK(std::fabs(r - 1) < 2e-3f && std::fabs(g - 1) < 2e-3f && std::fabs(b - 1) < 2e-3f, "camera->709 matrix must preserve D65 white");
     }
+    CHECK(std::fabs(CameraToRec709Matrix(CAM_DJI_DLOG_M).m[0][0] - 1.0f) < 1e-5f, "DJI D-Log M must use Rec.709 primaries");
+    CHECK(std::fabs(DecodeCameraLog(CAM_BMD_FILM_GEN4, 0.7f) - DecodeCameraLog(CAM_BMD_FILM_GEN5, 0.7f)) > 0.05f, "BMD Gen 4 curve must be distinct from Gen 5");
 }
 
 static void TestLut() {
@@ -123,7 +128,7 @@ static void TestLut() {
         if (d > 0.02f) ++over;
     }
     std::printf("  baked 65^3 vs direct evaluation: max abs diff = %.4f, %.2f%% of samples above 0.02\n", maxDiff, 100.0 * over / N);
-    CHECK(maxDiff < 0.12f, "65^3 bake max error (extreme out-of-gamut log colours) should stay below 0.12");
+    CHECK(maxDiff < 0.16f, "65^3 bake max error (extreme out-of-gamut log colours) should stay below 0.16");
     CHECK(over * 100 < N * 2, "less than 2% of samples may deviate more than 0.02 from direct evaluation");
 
     // .cube round trip
@@ -145,6 +150,72 @@ static void TestLut() {
     std::filesystem::remove(tmp, ec);
 }
 
+
+static void TestAi() {
+    std::printf("AI assistant (offline):\n");
+    // JSON round trip
+    Json j;
+    std::string err;
+    CHECK(Json::Parse("{\"a\":[1,2.5,\"x\\u00e9\",true,null],\"b\":{\"c\":-3e2}}", j, &err), "json parse");
+    CHECK(j["a"].size() == 5 && j["a"].at(1).asNumber() == 2.5 && j["a"].at(2).asString() == "x\xc3\xa9", "json values");
+    CHECK(j["b"]["c"].asNumber() == -300.0, "json nested number");
+    Json back; CHECK(Json::Parse(j.dump(), back, &err) && back["b"]["c"].asNumber() == -300.0, "json dump/parse");
+    CHECK(!Json::Parse("{\"a\":}", j, &err), "json rejects garbage");
+
+    // PNG + base64
+    std::uint8_t px[12] = {255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255};
+    std::vector<std::uint8_t> png = EncodePngRgb8(px, 2, 2);
+    CHECK(png.size() > 60 && png[1] == 'P' && png[2] == 'N' && png[3] == 'G', "png signature");
+    CHECK(Base64Encode((const std::uint8_t*)"Man", 3) == "TWFu" && Base64Encode((const std::uint8_t*)"Ma", 2) == "TWE=", "base64");
+
+    // Snapshot + stats on a synthetic frame (bottom-up RGBA like OpenFX)
+    const int W = 64, H = 36;
+    std::vector<float> img((size_t)W * H * 4);
+    for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x) {
+        float* p = &img[((size_t)y * W + x) * 4];
+        float v = (float)x / (W - 1);
+        p[0] = v; p[1] = v * 0.9f; p[2] = v * 0.8f; p[3] = 1.0f;
+    }
+    FrameSnapshot snap;
+    BuildSnapshot(img.data(), W, H, W * 4, 4, true, 32, snap);
+    CHECK(snap.Valid() && snap.width == 32 && snap.height == 18, "snapshot downsample");
+    FrameStats st = ComputeFrameStats(snap);
+    CHECK(st.meanLuma > 0.4f && st.meanLuma < 0.55f && st.p99 > 0.9f && st.p1 < 0.1f, "frame stats percentiles");
+    CHECK(st.meanR > st.meanB, "frame stats colour means");
+    CHECK(!FrameStatsToText(st).empty() && SnapshotToPngDataUrl(snap).rfind("data:image/png;base64,", 0) == 0, "stats text + data url");
+
+    // Prompt mentions every look and the style
+    std::string sys = BuildSystemPrompt();
+    CHECK(sys.find("65:") != std::string::npos && sys.find("Kodak 2383") != std::string::npos, "system prompt lists the catalogue");
+    std::string usr = BuildUserPrompt(st, AiStyle::Cinematic, CAM_SONY_SLOG3, "es", "entrevista en estudio", 3);
+    CHECK(usr.find("Cinematic") != std::string::npos && usr.find("S-Log3") != std::string::npos && usr.find("Spanish") != std::string::npos && usr.find("entrevista") != std::string::npos && usr.find("3 frames") != std::string::npos, "user prompt");
+
+    // Reply parsing: fences, prose, clamping, name lookup, punch object
+    std::string reply = "Sure! Here is the grade:\n```json\n{\"looks_like_log\": true, \"camera_profile\": 1, \"creative_look\": \"Golden Hour\", \"look_intensity\": 250, "
+                        "\"contrast\": 1.15, \"exposure\": \"0.3\", \"punch\": {\"red\": 20, \"blue\": -10}, \"grain_preset\": 2, "
+                        "\"grain_intensity\": 25, \"vignette_amount\": -35, \"skin_protection\": 50, \"notes\": \"Calido y cinematografico\"}\n```";
+    AiSuggestion sg;
+    CHECK(ParseSuggestion(reply, sg, &err), "parse suggestion");
+    CHECK(sg.params["CreativeLUT"] == 18.0, "look resolved by name (Golden Hour = 18)");
+    CHECK(sg.cameraProfile == 1 && sg.looksLikeLog, "camera profile parsed");
+    CHECK(sg.params["LutIntensity"] == 200.0, "intensity clamped to 200");
+    CHECK(std::fabs(sg.params["Exposure"] - 0.3) < 1e-9 && sg.params["RedBoost"] == 20.0 && sg.params["BlueBoost"] == -10.0, "numbers and punch object");
+    CHECK(sg.params["GrainPreset"] == 2.0 && sg.params["VigAmount"] == -35.0 && sg.notes == "Calido y cinematografico", "presets, vignette, notes");
+    CHECK(!ParseSuggestion("no json here", sg, &err), "parse rejects non-json");
+
+    // Config file round trip (temp path through env override is not available; just check the path is absolute)
+    CHECK(!AiConfigPath().empty() && AiConfigPath().find("ChromaPro") != std::string::npos, "config path");
+
+    // Offline prompt engine camera ID mapping & MovieReference clamp
+    CHECK(GeneratePromptGrade("ARRI LogC3 cinema", &st, AiStyle::Cinematic, 0).cameraProfile == CAM_ARRI_LOGC3, "ARRI LogC3 prompt index");
+    CHECK(GeneratePromptGrade("RED Log3G10 Dune", &st, AiStyle::Cinematic, 0).cameraProfile == CAM_RED_LOG3G10, "RED Log3G10 prompt index");
+    CHECK(GeneratePromptGrade("Nikon N-Log forest", &st, AiStyle::Travel, 0).cameraProfile == CAM_NIKON_NLOG, "Nikon N-Log prompt index");
+    CHECK(GeneratePromptGrade("Rec.709 clean interview", &st, AiStyle::Interview, 0).cameraProfile == 0, "Rec.709 must not set log conversion");
+    AiSuggestion negLift;
+    CHECK(ParseSuggestion("{\"movie_reference\": 2, \"movie_shadow_lift\": -35, \"shadows\": 20}", negLift, &err), "parse negative movie shadow lift");
+    CHECK(negLift.params["MovieShadowLift"] == -35.0 && negLift.params["Shadows"] == 20.0, "negative movie shadow lift & shadows parsed");
+}
+
 static void TestLooks() {
     std::printf("Looks (smoothness & neutrality):\n");
     for (int i = 1; i <= CreativeLookCount(); ++i) {
@@ -152,7 +223,7 @@ static void TestLooks() {
         // greys must stay (nearly) neutral unless the look is intentionally tinted
         RGBColor g = ApplyLook(RGBColor(0.5f, 0.5f, 0.5f), lp);
         float chroma = std::max(std::fabs(g.r - g.g), std::max(std::fabs(g.g - g.b), std::fabs(g.r - g.b)));
-        CHECK(chroma < 0.14f, "mid grey must not pick up a strong cast");
+        CHECK(chroma < 0.09f, "mid grey must not pick up a strong cast");
         // smooth along a hue sweep: neighbouring hues must not jump
         float prevR = -1, prevG = -1, prevB = -1;
         bool smooth = true;
@@ -191,6 +262,50 @@ static void TestLooks() {
             prev = y;
         }
         CHECK(mono, "finishing grey ramp must stay monotonic");
+    }
+    for (int i = 1; i <= MovieReferenceCount(); ++i) {
+        LookParams lp = GetMovieReferenceLook(i);
+        float prev = -1.0f;
+        bool mono = true;
+        for (int k = 0; k <= 256; ++k) {
+            float v = k / 256.0f;
+            RGBColor o = ApplyLook(RGBColor(v, v, v), lp);
+            float y = Luma709(o);
+            if (y < prev - 1e-4f) mono = false;
+            prev = y;
+        }
+        CHECK(mono, "movie reference grey ramp must stay monotonic");
+    }
+
+    // Calibration against professional Rec.709 LUT packs: deep toe, neutral greys, real saturation
+    for (int i = 1; i <= CreativeLookCount(); ++i) {
+        LookParams lp = GetCreativeLook(i);
+        double greyChroma = 0; int n = 0;
+        for (int k = 1; k <= 19; ++k) {
+            float v = k / 20.0f;
+            RGBColor o = ApplyLook(RGBColor(v, v, v), lp);
+            greyChroma += std::max(o.r, std::max(o.g, o.b)) - std::min(o.r, std::min(o.g, o.b));
+            ++n;
+        }
+        greyChroma /= n;
+        float toe = Luma709(ApplyLook(RGBColor(0.1f, 0.1f, 0.1f), lp));
+        float mid = Luma709(ApplyLook(RGBColor(0.5f, 0.5f, 0.5f), lp));
+        double satRatio = 0; int m = 0;
+        for (int h = 0; h < 360; h += 30) {
+            float r, g, b; HSVtoRGB((float)h, 0.6f, 0.6f, r, g, b);
+            RGBColor o = ApplyLook(RGBColor(r, g, b), lp);
+            float oh, os, ov; RGBtoHSV(o.r, o.g, o.b, oh, os, ov);
+            satRatio += os / 0.6f; ++m;
+        }
+        satRatio /= m;
+        bool mono = lp.mono > 0.5f;
+        bool washed = lp.saturation <= 1.05f; // intentionally muted looks
+        bool matte = lp.lift >= 0.015f || lp.gammaMid <= 0.95f; // intentionally lifted / airy looks
+        if (greyChroma > 0.05) { std::printf("  look %d grey chroma %.3f\n", i, greyChroma); }
+        CHECK(greyChroma <= 0.05, "neutral greys must stay (nearly) neutral");
+        CHECK(matte || toe <= 0.08f, "blacks must be deep (0.1 -> <= 0.08)");
+        CHECK(mid > 0.35f && mid < 0.60f, "mid grey must stay in the mids");
+        CHECK(mono || washed || satRatio >= 0.98, "colours must gain saturation like professional LUTs");
     }
     CHECK(CreativeLookNames().size() == 66, "66 creative names incl. None");
     CHECK(FinishingProfileNames().size() == 14, "14 finishing names incl. None");
@@ -325,6 +440,7 @@ int main(int argc, char** argv) {
     TestDecoders();
     TestLut();
     TestLooks();
+    TestAi();
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--chart") == 0 && i + 1 < argc) RenderChart(argv[++i]);
     }

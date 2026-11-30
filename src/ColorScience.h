@@ -76,6 +76,7 @@ float DecodeCanonCLog2(float v);
 float DecodeCanonCLog3(float v);
 float DecodePanasonicVLog(float v);
 float DecodeBMDFilmGen5(float v);
+float DecodeBMDFilmGen4(float v);
 float DecodeFujiFLog(float v);
 float DecodeFujiFLog2(float v);
 float DecodeDJIDLog(float v);
@@ -100,7 +101,7 @@ inline void MulMat3(const Mat3& M, float& r, float& g, float& b) {
 }
 
 // Display tone mapping (scene linear -> display linear, BT.1886 domain)
-// Mid grey 0.18 -> 0.117 (41% Rec.709 code value), 90% white -> ~85%, smooth film shoulder.
+// Mid grey 0.18 -> ~0.122 (42% Rec.709 code value), 90% white -> ~76%, smooth film shoulder.
 float ToneMapSceneToDisplay(float sceneLinear);
 // Display linear -> encoded output code value for the selected output gamma
 float EncodeDisplayLinear(int outGamma, float displayLinear);
@@ -152,6 +153,8 @@ struct BasicAdjustParams {
     float saturation = 1.0f;     // 0..2
     float contrast = 1.0f;       // 0..2
     float highlights = 0.0f;     // -100..100
+    float shadows = 0.0f;        // -100..100 (lift + / deepen -)
+    float midtones = 0.0f;       // -100..100 (brighten + / deepen -)
     float fade = 0.0f;           // 0..100 (matte blacks)
     float colourRichness = 0.0f; // 0..100 (vibrance)
     float bleachBypass = 0.0f;   // 0..100
@@ -161,8 +164,10 @@ RGBColor ApplyBasicAdjustments(const RGBColor& in, const BasicAdjustParams& p);
 
 RGBColor ApplyBlackWhitePoint(const RGBColor& in, float blackPoint, float whitePoint, int colorMode, float intensity);
 
+// 3-way colour layering + subtractive film density
 RGBColor ApplySplitToning(const RGBColor& in, float highHue, float highSat, float shadowHue, float shadowSat,
-                          float balance, float intensity);
+                          float balance, float intensity,
+                          float midHue = 35.0f, float midSat = 0.0f, float filmDensity = 0.0f);
 
 // Skin mask (0..1) from a display-referred pixel
 float SkinMask(float r, float g, float b);

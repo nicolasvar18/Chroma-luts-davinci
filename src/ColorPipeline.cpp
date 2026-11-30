@@ -12,8 +12,8 @@ static inline bool nz(float v) { return std::fabs(v) > 1e-4f; }
 bool ColorPipelineParams::DoBasic() const {
     if (!basicEnable || basic.intensity <= 1e-3f) return false;
     return nz(basic.exposure) || nz(basic.temperature) || nz(basic.tint) || nz(basic.saturation - 1.0f) ||
-           nz(basic.contrast - 1.0f) || nz(basic.highlights) || nz(basic.fade) || nz(basic.colourRichness) ||
-           nz(basic.bleachBypass);
+           nz(basic.contrast - 1.0f) || nz(basic.highlights) || nz(basic.shadows) || nz(basic.midtones) ||
+           nz(basic.fade) || nz(basic.colourRichness) || nz(basic.bleachBypass);
 }
 
 bool ColorPipelineParams::DoBW() const {
@@ -21,7 +21,8 @@ bool ColorPipelineParams::DoBW() const {
 }
 
 bool ColorPipelineParams::DoSplit() const {
-    return splitEnable && splitIntensity > 1e-3f && (splitHighSat > 1e-4f || splitShadowSat > 1e-4f);
+    return splitEnable && splitIntensity > 1e-3f &&
+           (splitHighSat > 1e-4f || splitMidSat > 1e-4f || splitShadowSat > 1e-4f || filmDensity > 1e-4f);
 }
 
 bool ColorPipelineParams::DoSkin() const {
@@ -34,7 +35,7 @@ bool ColorPipelineParams::DoPunch() const {
 }
 
 bool ColorPipelineParams::IsIdentity() const {
-    return !DoConversion() && !DoBasic() && !DoBW() && !DoCreative() && !DoCustom() && !DoFinishing() && !DoSplit() &&
+    return !DoConversion() && !DoBasic() && !DoBW() && !DoCreative() && !DoMovie() && !DoCustom() && !DoFinishing() && !DoSplit() &&
            !DoSkin() && !DoPunch();
 }
 
@@ -62,7 +63,8 @@ std::uint64_t ColorPipelineParams::Hash() const {
     H.b(doBasic);
     if (doBasic) {
         H.f(basic.exposure); H.f(basic.temperature); H.f(basic.tint); H.f(basic.saturation); H.f(basic.contrast);
-        H.f(basic.highlights); H.f(basic.fade); H.f(basic.colourRichness); H.f(basic.bleachBypass); H.f(basic.intensity);
+        H.f(basic.highlights); H.f(basic.shadows); H.f(basic.midtones); H.f(basic.fade); H.f(basic.colourRichness);
+        H.f(basic.bleachBypass); H.f(basic.intensity);
     }
     bool doBW = DoBW();
     H.b(doBW);
@@ -70,6 +72,12 @@ std::uint64_t ColorPipelineParams::Hash() const {
     bool doCr = DoCreative();
     H.b(doCr);
     if (doCr) { H.i(creativeLook); H.f(creativeIntensity); }
+    bool doMov = DoMovie();
+    H.b(doMov);
+    if (doMov) {
+        H.i(movieReference); H.f(movieIntensity); H.f(movieWarmth); H.f(movieSkinProtect);
+        H.f(movieHighlightRoll); H.f(movieShadowLift);
+    }
     bool doCu = DoCustom();
     H.b(doCu);
     if (doCu) { H.s(customLutPath); H.f(customIntensity); H.bytes(&customLut, sizeof(void*)); }
@@ -78,7 +86,10 @@ std::uint64_t ColorPipelineParams::Hash() const {
     if (doFin) { H.i(finishingProfile); H.f(finishingIntensity); }
     bool doSplit = DoSplit();
     H.b(doSplit);
-    if (doSplit) { H.f(splitHighHue); H.f(splitHighSat); H.f(splitShadowHue); H.f(splitShadowSat); H.f(splitBalance); H.f(splitIntensity); }
+    if (doSplit) {
+        H.f(splitHighHue); H.f(splitHighSat); H.f(splitMidHue); H.f(splitMidSat);
+        H.f(splitShadowHue); H.f(splitShadowSat); H.f(splitBalance); H.f(splitIntensity); H.f(filmDensity);
+    }
     bool doSkin = DoSkin();
     H.b(doSkin);
     if (doSkin) { H.f(skinProtection); H.f(skinHueShift); H.f(skinSmoothness); H.f(skinIntensity); }
@@ -93,6 +104,7 @@ std::uint64_t ColorPipelineParams::Hash() const {
 // ---------------------------------------------------------------------
 ColorPipeline::ColorPipeline(const ColorPipelineParams& p) : m_p(p) {
     if (m_p.DoCreative()) m_creative = GetCreativeLook(m_p.creativeLook);
+    if (m_p.DoMovie()) m_movie = GetMovieReferenceLook(m_p.movieReference);
     if (m_p.DoFinishing()) m_finishing = GetFinishingLook(m_p.finishingProfile);
 }
 
@@ -119,7 +131,40 @@ RGBColor ColorPipeline::Evaluate(const RGBColor& in) const {
         pixel = ApplyBlackWhitePoint(pixel, m_p.blackPoint, m_p.whitePoint, m_p.colorMode, m_p.bwIntensity);
     }
 
-    // 4. Creative look (intensity up to 200% extrapolates)
+    // 4. Movie reference look
+    if (m_p.DoMovie()) {
+        RGBColor mov = ApplyLook(pixel, m_movie);
+        if (std::fabs(m_p.movieWarmth) > 1e-4f) {
+            float w = m_p.movieWarmth * 0.0015f;
+            mov.r = clampf(mov.r + w);
+            mov.b = clampf(mov.b - w);
+        }
+        if (std::fabs(m_p.movieShadowLift) > 1e-4f) {
+            float sl = m_p.movieShadowLift * 0.001f;
+            mov.r = clampf(mov.r + sl);
+            mov.g = clampf(mov.g + sl);
+            mov.b = clampf(mov.b + sl);
+        }
+        if (m_p.movieHighlightRoll > 1e-4f) {
+            float rollK = (m_p.movieHighlightRoll / 100.0f) * 0.25f;
+            float ks = 1.0f - rollK;
+            auto rollFn = [&](float x) {
+                if (x <= ks) return x;
+                float c = ks + (1.0f - ks) * (1.0f - std::exp(-(x - ks) / (1.0f - ks)));
+                return lerpf(x, c, 0.7f);
+            };
+            mov.r = rollFn(mov.r); mov.g = rollFn(mov.g); mov.b = rollFn(mov.b);
+        }
+        RGBColor blended = Blend(pixel, mov, clampf(m_p.movieIntensity / 100.0f, 0.0f, 2.0f));
+        if (m_p.movieSkinProtect > 1e-4f) {
+            float sMask = SkinMask(base.r, base.g, base.b);
+            float pFactor = (m_p.movieSkinProtect / 100.0f) * sMask * 0.75f;
+            blended = Blend(blended, pixel, pFactor);
+        }
+        pixel = blended;
+    }
+
+    // 5. Creative look (intensity up to 200% extrapolates)
     if (m_p.DoCreative()) {
         RGBColor look = ApplyLook(pixel, m_creative);
         pixel = Blend(pixel, look, clampf(m_p.creativeIntensity / 100.0f, 0.0f, 2.0f));
@@ -137,10 +182,10 @@ RGBColor ColorPipeline::Evaluate(const RGBColor& in) const {
         pixel = Blend(pixel, fin, clampf(m_p.finishingIntensity / 100.0f));
     }
 
-    // 7. Split toning
+    // 7. Split toning + photochemical density
     if (m_p.DoSplit()) {
         pixel = ApplySplitToning(pixel, m_p.splitHighHue, m_p.splitHighSat, m_p.splitShadowHue, m_p.splitShadowSat,
-                                 m_p.splitBalance, m_p.splitIntensity);
+                                 m_p.splitBalance, m_p.splitIntensity, m_p.splitMidHue, m_p.splitMidSat, m_p.filmDensity);
     }
 
     // 8. Skin tones (uses the normalised base as the reference)

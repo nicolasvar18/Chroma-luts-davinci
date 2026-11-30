@@ -67,6 +67,9 @@ static std::string F(float v) {
 static void EmitLook(std::ostringstream& o, const LookParams& p) {
     LookParams d;
     auto set = [&](const char* name, float v, float def) { if (std::fabs(v - def) > 1e-7f) o << " p." << name << " = " << F(v) << ";"; };
+    set("m00", p.matrix[0][0], 1); set("m01", p.matrix[0][1], 0); set("m02", p.matrix[0][2], 0);
+    set("m10", p.matrix[1][0], 0); set("m11", p.matrix[1][1], 1); set("m12", p.matrix[1][2], 0);
+    set("m20", p.matrix[2][0], 0); set("m21", p.matrix[2][1], 0); set("m22", p.matrix[2][2], 1);
     set("sl_r", p.slope[0], 1); set("sl_g", p.slope[1], 1); set("sl_b", p.slope[2], 1);
     set("of_r", p.offset[0], 0); set("of_g", p.offset[1], 0); set("of_b", p.offset[2], 0);
     set("pw_r", p.power[0], 1); set("pw_g", p.power[1], 1); set("pw_b", p.power[2], 1);
@@ -81,12 +84,15 @@ static void EmitLook(std::ostringstream& o, const LookParams& p) {
         for (int i = 0; i < p.numWindows; ++i) {
             o << " p.wC" << i << " = " << F(p.windows[i].center) << "; p.wW" << i << " = " << F(p.windows[i].width)
               << "; p.wH" << i << " = " << F(p.windows[i].hueShift) << "; p.wS" << i << " = " << F(p.windows[i].satScale) << ";";
+            if (std::fabs(p.windows[i].lumaScale - 1.0f) > 1e-6f) {
+                o << " p.wL" << i << " = " << F(p.windows[i].lumaScale) << ";";
+            }
         }
     }
     set("hueRotate", p.hueRotate, d.hueRotate);
     set("saturation", p.saturation, d.saturation); set("satShadows", p.satShadows, d.satShadows); set("satHighs", p.satHighs, d.satHighs);
     set("vibrance", p.vibrance, d.vibrance); set("density", p.density, d.density);
-    set("highlightDesat", p.highlightDesat, d.highlightDesat); set("mono", p.mono, d.mono);
+    set("highlightDesat", p.highlightDesat, d.highlightDesat); set("mono", p.mono, d.mono); set("neutralProtect", p.neutralProtect, d.neutralProtect);
 }
 
 static std::string GenerateDctlLooks() {
@@ -95,8 +101,16 @@ static std::string GenerateDctlLooks() {
     o << "__DEVICE__ LookParams cp_creative_look(int index) {\n    LookParams p = cp_look_default();\n    switch (index) {\n";
     const auto& names = CreativeLookNames();
     for (int i = 1; i <= CreativeLookCount(); ++i) {
-        o << "    case " << i << ": //" << " " << names[i] << "\n       ";
+        o << "    case " << i << ": // " << names[i] << "\n       ";
         EmitLook(o, GetCreativeLook(i));
+        o << " break;\n";
+    }
+    o << "    default: break;\n    }\n    return p;\n}\n\n";
+    o << "__DEVICE__ LookParams cp_movie_look(int index) {\n    LookParams p = cp_look_default();\n    switch (index) {\n";
+    const auto& mn = MovieReferenceNames();
+    for (int i = 1; i <= MovieReferenceCount(); ++i) {
+        o << "    case " << i << ": // " << mn[i] << "\n       ";
+        EmitLook(o, GetMovieReferenceLook(i));
         o << " break;\n";
     }
     o << "    default: break;\n    }\n    return p;\n}\n\n";
@@ -122,6 +136,17 @@ static std::string GenerateDctlCombo() {
     return o.str();
 }
 
+static std::string GenerateDctlMovieCombo() {
+    std::ostringstream o;
+    const auto& names = MovieReferenceNames();
+    o << "DEFINE_UI_PARAMS(p_movie_ref, Movie Reference, DCTLUI_COMBO_BOX, 0, { ";
+    for (size_t i = 0; i < names.size(); ++i) o << (i ? ", " : "") << i;
+    o << " }, { ";
+    for (size_t i = 0; i < names.size(); ++i) o << (i ? ", " : "") << "\"" << names[i] << "\"";
+    o << " })\n";
+    return o.str();
+}
+
 static bool ReplaceBetween(std::string& text, const std::string& beginMark, const std::string& endMark, const std::string& body) {
     size_t b = text.find(beginMark);
     size_t e = text.find(endMark);
@@ -138,11 +163,13 @@ static int UpdateDctl(const std::string& path) {
     std::string text = ss.str();
     in.close();
     bool ok = ReplaceBetween(text, "// @@CREATIVE_COMBO_BEGIN@@", "// @@CREATIVE_COMBO_END@@", GenerateDctlCombo());
+    ok &= ReplaceBetween(text, "// @@MOVIE_COMBO_BEGIN@@", "// @@MOVIE_COMBO_END@@", GenerateDctlMovieCombo());
     ok &= ReplaceBetween(text, "// @@LOOKS_BEGIN@@", "// @@LOOKS_END@@", GenerateDctlLooks());
     if (!ok) { std::fprintf(stderr, "markers not found in %s\n", path.c_str()); return 2; }
     std::ofstream out(path, std::ios::binary);
     out << text;
-    std::printf("Updated %s (%d creative looks, %d finishing profiles)\n", path.c_str(), CreativeLookCount(), FinishingProfileCount());
+    std::printf("Updated %s (%d creative, %d movie references, %d finishing profiles)\n",
+                path.c_str(), CreativeLookCount(), MovieReferenceCount(), FinishingProfileCount());
     return 0;
 }
 
@@ -200,6 +227,14 @@ int main(int argc, char** argv) {
         LookParams lp = GetFinishingLook(i);
         std::string file = out + "/" + FinishingProfileRelativePath(i) + ".cube";
         ok &= Export(file, fnames[i], size, [lp](float r, float g, float b) { return ApplyLook(RGBColor(r, g, b), lp); });
+    }
+
+    std::printf("Movie reference looks (%d^3)\n", size);
+    const auto& mnames = MovieReferenceNames();
+    for (int i = 1; i <= MovieReferenceCount(); ++i) {
+        LookParams lp = GetMovieReferenceLook(i);
+        std::string file = out + "/" + MovieReferenceRelativePath(i) + ".cube";
+        ok &= Export(file, mnames[i], size, [lp](float r, float g, float b) { return ApplyLook(RGBColor(r, g, b), lp); });
     }
 
     std::printf(ok ? "Done.\n" : "Finished with errors.\n");

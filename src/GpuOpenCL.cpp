@@ -101,7 +101,7 @@ struct KernelParams {
     int doGrain, grainMono, frame;
     float grainSize, grainRough, grainShad, grainMid, grainHigh, grainInt, grainScale;
     int doHalo;
-    float haloThresh, haloSoft, haloRadiusPx, haloInner, haloAmount;
+    float haloThresh, haloSoft, haloRadiusPx, haloInner, haloAmount, haloDiff;
 };
 
 struct ContextState {
@@ -110,8 +110,8 @@ struct ContextState {
     cl_kernel kMain = nullptr, kExtract = nullptr, kBlur = nullptr, kComposite = nullptr;
     struct LutEntry { std::uint64_t key; cl_mem mem; };
     std::vector<LutEntry> luts;
-    cl_mem haloA = nullptr, haloB = nullptr;
-    size_t haloBytes = 0;
+    struct HaloPair { cl_mem a = nullptr, b = nullptr; size_t bytes = 0; bool inUse = false; };
+    std::vector<HaloPair> haloPool;
     bool ok = false;
     std::string error;
 };
@@ -191,6 +191,15 @@ bool Enqueue(const Api* api, cl_command_queue q, cl_kernel k, int w, int h) {
 
 bool OpenCLAvailable() { return LoadApi() != nullptr; }
 
+bool OpenCLReadBuffer(void* commandQueue, const void* mem, size_t bytes, std::vector<float>& out) {
+    const Api* api = LoadApi();
+    if (!api || !commandQueue || !mem || bytes == 0) return false;
+    out.resize(bytes / sizeof(float));
+    cl_int err = api->clEnqueueReadBuffer((cl_command_queue)commandQueue, (cl_mem)mem, CL_TRUE, 0, out.size() * sizeof(float),
+                                          out.data(), 0, nullptr, nullptr);
+    return err == CL_SUCCESS;
+}
+
 bool OpenCLRenderFrame(void* commandQueue, const void* srcMem, void* dstMem, const GpuRenderParams& p,
                        const Lut3D* lut, std::uint64_t lutKey, std::string* error) {
     const Api* api = LoadApi();
@@ -217,7 +226,7 @@ bool OpenCLRenderFrame(void* commandQueue, const void* srcMem, void* dstMem, con
     kp.grainSize = p.grainSize; kp.grainRough = p.grainRough; kp.grainShad = p.grainShad; kp.grainMid = p.grainMid;
     kp.grainHigh = p.grainHigh; kp.grainInt = p.grainInt; kp.grainScale = p.grainScale;
     kp.doHalo = p.doHalo; kp.haloThresh = p.haloThresh; kp.haloSoft = p.haloSoft; kp.haloRadiusPx = p.haloRadiusPx;
-    kp.haloInner = p.haloInner; kp.haloAmount = p.haloAmount;
+    kp.haloInner = p.haloInner; kp.haloAmount = p.haloAmount; kp.haloDiff = p.haloDiff;
 
     cl_mem lutMem = nullptr;
     if (p.useLut && lut && lut->IsLoaded()) {
@@ -239,25 +248,57 @@ bool OpenCLRenderFrame(void* commandQueue, const void* srcMem, void* dstMem, con
     ok &= api->clSetKernelArg(st->kMain, 3, sizeof(kp), &kp) == CL_SUCCESS;
     ok &= Enqueue(api, queue, st->kMain, W, H);
 
+    int haloPoolIdx = -1;
     if (ok && p.doHalo && W >= 4 && H >= 4) {
         int ds = std::max(1, std::min(8, (int)std::lround(p.haloRadiusPx / 6.0f)));
         int sw = std::max(2, (W + ds - 1) / ds), sh = std::max(2, (H + ds - 1) / ds);
         int rLow = std::max(1, (int)std::lround(p.haloRadiusPx / ds / 2.0f));
         size_t bytes = (size_t)sw * sh * sizeof(float) * 4;
-        cl_mem A, B;
+        cl_mem A = nullptr, B = nullptr;
         {
             std::lock_guard<std::mutex> lock(gMutex);
-            if (st->haloBytes < bytes || !st->haloA || !st->haloB) {
-                if (st->haloA) api->clReleaseMemObject(st->haloA);
-                if (st->haloB) api->clReleaseMemObject(st->haloB);
-                cl_int err = 0;
-                st->haloA = api->clCreateBuffer(st->context, CL_MEM_READ_WRITE, bytes, nullptr, &err);
-                st->haloB = api->clCreateBuffer(st->context, CL_MEM_READ_WRITE, bytes, nullptr, &err);
-                st->haloBytes = bytes;
+            for (size_t i = 0; i < st->haloPool.size(); ++i) {
+                if (!st->haloPool[i].inUse && st->haloPool[i].bytes >= bytes) {
+                    st->haloPool[i].inUse = true;
+                    haloPoolIdx = (int)i;
+                    A = st->haloPool[i].a; B = st->haloPool[i].b;
+                    break;
+                }
             }
-            A = st->haloA; B = st->haloB;
+            if (haloPoolIdx < 0) {
+                for (size_t i = 0; i < st->haloPool.size(); ++i) {
+                    if (!st->haloPool[i].inUse) {
+                        if (st->haloPool[i].a) api->clReleaseMemObject(st->haloPool[i].a);
+                        if (st->haloPool[i].b) api->clReleaseMemObject(st->haloPool[i].b);
+                        cl_int err = 0;
+                        st->haloPool[i].a = api->clCreateBuffer(st->context, CL_MEM_READ_WRITE, bytes, nullptr, &err);
+                        st->haloPool[i].b = api->clCreateBuffer(st->context, CL_MEM_READ_WRITE, bytes, nullptr, &err);
+                        st->haloPool[i].bytes = bytes;
+                        st->haloPool[i].inUse = true;
+                        haloPoolIdx = (int)i;
+                        A = st->haloPool[i].a; B = st->haloPool[i].b;
+                        break;
+                    }
+                }
+            }
+            if (haloPoolIdx < 0) {
+                cl_int err = 0;
+                ContextState::HaloPair hp;
+                hp.a = api->clCreateBuffer(st->context, CL_MEM_READ_WRITE, bytes, nullptr, &err);
+                hp.b = api->clCreateBuffer(st->context, CL_MEM_READ_WRITE, bytes, nullptr, &err);
+                hp.bytes = bytes;
+                hp.inUse = true;
+                st->haloPool.push_back(hp);
+                haloPoolIdx = (int)st->haloPool.size() - 1;
+                A = hp.a; B = hp.b;
+            }
         }
-        if (!A || !B) { if (error) *error = "halation buffer allocation failed"; return false; }
+        if (!A || !B) {
+            std::lock_guard<std::mutex> lock(gMutex);
+            if (haloPoolIdx >= 0) st->haloPool[haloPoolIdx].inUse = false;
+            if (error) *error = "halation buffer allocation failed";
+            return false;
+        }
 
         api->clSetKernelArg(st->kExtract, 0, sizeof(cl_mem), &dst);
         api->clSetKernelArg(st->kExtract, 1, sizeof(cl_mem), &A);
@@ -289,6 +330,11 @@ bool OpenCLRenderFrame(void* commandQueue, const void* srcMem, void* dstMem, con
         api->clSetKernelArg(st->kComposite, 4, sizeof(int), &sw);
         api->clSetKernelArg(st->kComposite, 5, sizeof(int), &sh);
         ok &= Enqueue(api, queue, st->kComposite, W, H);
+        api->clFinish(queue);
+        {
+            std::lock_guard<std::mutex> lock(gMutex);
+            st->haloPool[haloPoolIdx].inUse = false;
+        }
     }
 
     if (!ok && error) *error = "OpenCL kernel enqueue failed";

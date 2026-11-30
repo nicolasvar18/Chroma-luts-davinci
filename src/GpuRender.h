@@ -4,6 +4,7 @@
 #include "LutEngine.h"
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace Chroma {
 
@@ -24,7 +25,7 @@ struct GpuRenderParams {
     float grainSize = 1.5f, grainRough = 50, grainShad = 25, grainMid = 80, grainHigh = 30, grainInt = 0, grainScale = 1;
 
     int doHalo = 0;
-    float haloThresh = 0.85f, haloSoft = 0.1f, haloRadiusPx = 10, haloInner = 0.5f, haloAmount = 0;
+    float haloThresh = 0.85f, haloSoft = 0.1f, haloRadiusPx = 10, haloInner = 0.5f, haloAmount = 0, haloDiff = 0;
 };
 
 // Shared GPU kernel source (common body in a C subset valid for both OpenCL C and Metal)
@@ -39,7 +40,11 @@ void MetalTestReadBuffer(void* buffer, void* out, size_t bytes);
 void MetalTestRelease(void* obj);
 bool MetalRenderFrame(void* commandQueue, const void* srcBuffer, void* dstBuffer, const GpuRenderParams& p,
                       const Lut3D* lut, std::uint64_t lutKey, std::string* error);
+// Copies up to 'bytes' of a Metal buffer back to host memory (used for the AI frame snapshot).
+bool MetalReadBuffer(void* commandQueue, const void* buffer, size_t bytes, std::vector<float>& out);
 #endif
+// Blocking read of an OpenCL buffer back to host memory.
+bool OpenCLReadBuffer(void* commandQueue, const void* mem, size_t bytes, std::vector<float>& out);
 
 // OpenCL (buffers). Available when the OpenCL runtime library could be loaded.
 bool OpenCLAvailable();

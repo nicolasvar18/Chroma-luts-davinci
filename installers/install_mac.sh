@@ -37,7 +37,7 @@ mkdir -p "${RESOLVE_LUT_DIR}/ChromaPro"
 # 2. Instalar LUTs
 echo "[+] Instalando 51 Conversion LUTs (Apple iPhone Log, Sony, Canon, ARRI, RED...)..."
 echo "[+] Instalando 65 Creative LUTs (Commercial, Ethereal Green, Cinema Warm...)..."
-echo "[+] Instalando 13 Finishing Profiles..."
+echo "[+] Instalando 16 Movie References + 13 Finishing Profiles..."
 
 if [ -n "${DIST_DIR}" ] && [ -d "${DIST_DIR}/DaVinci_Resolve_Pack/LUT/ChromaPro" ]; then
     cp -R "${DIST_DIR}/DaVinci_Resolve_Pack/LUT/ChromaPro/"* "${RESOLVE_LUT_DIR}/ChromaPro/"
@@ -66,7 +66,9 @@ fi
 
 # 4. Instalar OpenFX Bundle en /Library/OFX/Plugins/ (Ruta estandar de DaVinci Resolve)
 OFX_SRC=""
-if [ -n "${DIST_DIR}" ] && [ -d "${DIST_DIR}/ChromaPro.ofx.bundle" ]; then
+if [ -d "${BASE_DIR}/build/ChromaPro.ofx.bundle" ]; then
+    OFX_SRC="${BASE_DIR}/build/ChromaPro.ofx.bundle"
+elif [ -n "${DIST_DIR}" ] && [ -d "${DIST_DIR}/ChromaPro.ofx.bundle" ]; then
     OFX_SRC="${DIST_DIR}/ChromaPro.ofx.bundle"
 elif [ -d "${BASE_DIR}/dist/ChromaPro.ofx.bundle" ]; then
     OFX_SRC="${BASE_DIR}/dist/ChromaPro.ofx.bundle"
@@ -90,6 +92,21 @@ if [ -n "${OFX_SRC}" ]; then
     fi
 fi
 
+# 5. Instalar Script de Flujo de Nodos Automático para DaVinci Resolve
+RESOLVE_SCRIPTS_COLOR="${HOME}/Library/Application Support/Blackmagic Design/DaVinci Resolve/Fusion/Scripts/Color"
+RESOLVE_SCRIPTS_UTIL="${HOME}/Library/Application Support/Blackmagic Design/DaVinci Resolve/Fusion/Scripts/Utility"
+WORKFLOW_SRC="${BASE_DIR}/tools/ChromaPro_Studio_Workflow.py"
+
+if [ -f "${WORKFLOW_SRC}" ]; then
+    echo "[+] Instalando Chroma Pro Studio Workflow en el menu de DaVinci Resolve..."
+    mkdir -p "${RESOLVE_SCRIPTS_COLOR}" "${RESOLVE_SCRIPTS_UTIL}"
+    cp "${WORKFLOW_SRC}" "${RESOLVE_SCRIPTS_COLOR}/ChromaPro_Studio_Workflow.py"
+    cp "${WORKFLOW_SRC}" "${RESOLVE_SCRIPTS_UTIL}/ChromaPro_Studio_Workflow.py"
+    chmod +x "${RESOLVE_SCRIPTS_COLOR}/ChromaPro_Studio_Workflow.py" "${RESOLVE_SCRIPTS_UTIL}/ChromaPro_Studio_Workflow.py"
+    xattr -cr "${RESOLVE_SCRIPTS_COLOR}/ChromaPro_Studio_Workflow.py" 2>/dev/null || true
+    echo "[OK] Script de flujo instalado en: Workspace -> Scripts -> Color -> ChromaPro_Studio_Workflow"
+fi
+
 echo ""
 echo "========================================================================="
 echo "                   INSTALACION COMPLETADA EN MACOS"
@@ -100,4 +117,6 @@ echo "1. Abre DaVinci Resolve -> Preferences -> Video Plugins (verifica que Chro
 echo "2. En la pagina Color:"
 echo "   - Opción 1: En la pestaña 'Effects' -> 'Library', busca 'Chroma Pro' y arrastralo al nodo."
 echo "   - Opción 2: Clic derecho en el nodo -> DCTL -> 'Chroma_Pro' (tiempo real en Apple Metal)."
+echo "   - Opción 3: Menu superior 'Workspace' -> 'Scripts' -> 'Color' -> 'ChromaPro_Studio_Workflow'"
+echo "     (Genera el arbol de 6 nodos profesional y aplica looks de cine en lote)."
 echo ""

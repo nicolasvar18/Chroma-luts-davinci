@@ -113,7 +113,7 @@ struct SpatialParams {
     Chroma::GrainParams grain;
 
     bool doHalo = false;
-    float haloThresh = 85, haloSpread = 5, haloSmooth = 50, haloInner = 50, haloInt = 0;
+    float haloThresh = 85, haloSpread = 5, haloSmooth = 50, haloInner = 50, haloDiff = 0, haloInt = 0;
 };
 
 static void FetchAllParams(PluginInstance *inst, OfxTime time, Chroma::ColorPipelineParams &cp, SpatialParams &sp) {
@@ -122,6 +122,14 @@ static void FetchAllParams(PluginInstance *inst, OfxTime time, Chroma::ColorPipe
     cp.creativeLook = FetchInt(inst->pCreatLut, time, 0);
     cp.creativeIntensity = (float)FetchDouble(inst->pLutInt, time, 100.0);
 
+    cp.movieEnable = FetchBool(inst->pMovieEnable, time, false);
+    cp.movieReference = FetchInt(inst->pMovieRef, time, 0);
+    cp.movieIntensity = (float)FetchDouble(inst->pMovieInt, time, 100.0);
+    cp.movieWarmth = (float)FetchDouble(inst->pMovieWarmth, time, 0.0);
+    cp.movieSkinProtect = (float)FetchDouble(inst->pMovieSkinProtect, time, 75.0);
+    cp.movieHighlightRoll = (float)FetchDouble(inst->pMovieHighlightRoll, time, 30.0);
+    cp.movieShadowLift = (float)FetchDouble(inst->pMovieShadowLift, time, 0.0);
+
     cp.basicEnable = FetchBool(inst->pBasicEnable, time, false);
     cp.basic.exposure = (float)FetchDouble(inst->pExp, time, 0.0);
     cp.basic.temperature = (float)FetchDouble(inst->pTemp, time, 0.0);
@@ -129,6 +137,8 @@ static void FetchAllParams(PluginInstance *inst, OfxTime time, Chroma::ColorPipe
     cp.basic.saturation = (float)FetchDouble(inst->pSat, time, 1.0);
     cp.basic.contrast = (float)FetchDouble(inst->pCont, time, 1.0);
     cp.basic.highlights = (float)FetchDouble(inst->pHigh, time, 0.0);
+    cp.basic.shadows = (float)FetchDouble(inst->pShadows, time, 0.0);
+    cp.basic.midtones = (float)FetchDouble(inst->pMidtones, time, 0.0);
     cp.basic.fade = (float)FetchDouble(inst->pFade, time, 0.0);
     cp.basic.colourRichness = (float)FetchDouble(inst->pRich, time, 0.0);
     cp.basic.bleachBypass = (float)FetchDouble(inst->pBleach, time, 0.0);
@@ -153,9 +163,12 @@ static void FetchAllParams(PluginInstance *inst, OfxTime time, Chroma::ColorPipe
     cp.splitEnable = FetchBool(inst->pSplitEnable, time, false);
     cp.splitHighHue = (float)FetchDouble(inst->pSplitHighHue, time, 40.0);
     cp.splitHighSat = (float)FetchDouble(inst->pSplitHighSat, time, 0.0);
+    cp.splitMidHue = (float)FetchDouble(inst->pSplitMidHue, time, 35.0);
+    cp.splitMidSat = (float)FetchDouble(inst->pSplitMidSat, time, 0.0);
     cp.splitShadowHue = (float)FetchDouble(inst->pSplitShadowHue, time, 210.0);
     cp.splitShadowSat = (float)FetchDouble(inst->pSplitShadowSat, time, 0.0);
     cp.splitBalance = (float)FetchDouble(inst->pSplitBalance, time, 0.0);
+    cp.filmDensity = (float)FetchDouble(inst->pFilmDensity, time, 0.0);
     cp.splitIntensity = (float)FetchDouble(inst->pSplitInt, time, 100.0);
 
     cp.skinEnable = FetchBool(inst->pSkinEnable, time, false);
@@ -199,8 +212,9 @@ static void FetchAllParams(PluginInstance *inst, OfxTime time, Chroma::ColorPipe
     sp.haloSpread = (float)FetchDouble(inst->pHaloSpread, time, 5.0);
     sp.haloSmooth = (float)FetchDouble(inst->pHaloSmooth, time, 50.0);
     sp.haloInner = (float)FetchDouble(inst->pHaloInner, time, 50.0);
+    sp.haloDiff = (float)FetchDouble(inst->pHaloDiff, time, 0.0);
     sp.haloInt = (float)FetchDouble(inst->pHaloInt, time, 0.0);
-    sp.doHalo = haloEnable && sp.haloInt > 1e-3f;
+    sp.doHalo = haloEnable && (sp.haloInt > 1e-3f || sp.haloDiff > 1e-3f);
 }
 
 // ---------------------------------------------------------------------
@@ -370,9 +384,11 @@ void ApplyHalationPass(const ImageView &dst, const OfxRectI &win, const SpatialP
     BoxBlurH(high, tmp, rLow);
     BoxBlurV(tmp, high, rLow);
 
-    // 3. Composite: warm red-orange bleed, screen blended
+    // 3. Composite: warm red-orange halation + optical Pro-Mist diffusion glow, screen blended
     const float tint[3] = {1.0f, 0.30f, 0.08f};
+    const float diffTint[3] = {1.0f, 0.96f, 0.90f};
     float amount = Chroma::clampf(sp.haloInt / 100.0f) * 0.7f;
+    float diffAmt = Chroma::clampf(sp.haloDiff / 100.0f) * 0.65f;
     float inner = Chroma::clampf(sp.haloInner / 100.0f);
 
     ParallelFor([&](int task, int count) {
@@ -398,11 +414,11 @@ void ApplyHalationPass(const ImageView &dst, const OfxRectI &win, const SpatialP
                 for (int ch = 0; ch < 3; ++ch) {
                     float top = a[ch] + (b[ch] - a[ch]) * tx;
                     float bot = c[ch] + (d[ch] - c[ch]) * tx;
-                    float glow = top + (bot - top) * ty;
+                    float rawGlow = top + (bot - top) * ty;
                     // inner glow: let part of the un-blurred highlight contribute inside bright areas
-                    glow = glow * (1.0f - 0.5f * inner) + inner * 0.5f * std::max(glow, p[ch] * localMask);
-                    float add = glow * amount * tint[ch];
-                    p[ch] = Chroma::clampf(1.0f - (1.0f - p[ch]) * (1.0f - Chroma::clampf(add)));
+                    float glow = rawGlow * (1.0f - 0.5f * inner) + inner * 0.5f * std::max(rawGlow, p[ch] * localMask);
+                    float add = Chroma::clampf(glow * amount * tint[ch] + rawGlow * diffAmt * diffTint[ch]);
+                    p[ch] = Chroma::clampf(1.0f - (1.0f - p[ch]) * (1.0f - add));
                 }
             }
         }
@@ -522,6 +538,77 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     gEffectSuite->getParamSet(effect, &gDescParamSet);
     if (!gDescParamSet) return kOfxStatFailed;
 
+    // ----- AI Assistant ---------------------------------------------
+    DefineGroup(kParamGroupAi, "AI Assistant", false);
+    {
+        Chroma::AiConfig saved = Chroma::LoadAiConfig();
+        const char *providers[] = {"OpenAI (GPT-4o / GPT-4o-mini)", "MiniMax (M3.1-Flash)", "Groq (Llama-3.3-70b / Fast)", "Ollama / Local (http://localhost:11434/v1)"};
+        OfxPropertySetHandle pr = DefineChoice(kParamAiProvider, "AI Provider", kParamGroupAi, providers, 4, 0,
+                                               "Choose OpenAI, MiniMax, Groq, or Local Ollama endpoint.");
+        if (pr) gPropSuite->propSetInt(pr, kOfxParamPropEvaluateOnChange, 0, 0);
+
+        OfxPropertySetHandle k = DefineParam(kOfxParamTypeString, kParamAiKey, "API Key", kParamGroupAi,
+                                             "Your OpenAI, MiniMax, or compatible API key. Use 'Save API key' to persist on this computer.");
+        if (k) {
+            gPropSuite->propSetString(k, kOfxParamPropStringMode, 0, kOfxParamStringIsSingleLine);
+            gPropSuite->propSetString(k, kOfxParamPropDefault, 0, "");
+            gPropSuite->propSetInt(k, kOfxParamPropPersistant, 0, 0);
+            gPropSuite->propSetInt(k, kOfxParamPropAnimates, 0, 0);
+            gPropSuite->propSetInt(k, kOfxParamPropEvaluateOnChange, 0, 0);
+        }
+        OfxPropertySetHandle u = DefineParam(kOfxParamTypeString, kParamAiBaseUrl, "API Base URL", kParamGroupAi,
+                                             "OpenAI-compatible base URL. MiniMax: https://api.minimax.io/v1");
+        if (u) {
+            gPropSuite->propSetString(u, kOfxParamPropStringMode, 0, kOfxParamStringIsSingleLine);
+            gPropSuite->propSetString(u, kOfxParamPropDefault, 0, saved.baseUrl.c_str());
+            gPropSuite->propSetInt(u, kOfxParamPropAnimates, 0, 0);
+            gPropSuite->propSetInt(u, kOfxParamPropEvaluateOnChange, 0, 0);
+        }
+        OfxPropertySetHandle m = DefineParam(kOfxParamTypeString, kParamAiModel, "Model", kParamGroupAi,
+                                             "Model name, e.g. MiniMax-M3.1-Flash (vision capable).");
+        if (m) {
+            gPropSuite->propSetString(m, kOfxParamPropStringMode, 0, kOfxParamStringIsSingleLine);
+            gPropSuite->propSetString(m, kOfxParamPropDefault, 0, saved.model.c_str());
+            gPropSuite->propSetInt(m, kOfxParamPropAnimates, 0, 0);
+            gPropSuite->propSetInt(m, kOfxParamPropEvaluateOnChange, 0, 0);
+        }
+        const char *styles[] = {"Auto (let the AI decide)", "Cinematic", "Clean & Natural", "Social / Vibrant", "Film Emulation",
+                                "Moody / Dark", "Interview / Talking Head", "Travel / Vlog"};
+        OfxPropertySetHandle s = DefineChoice(kParamAiStyle, "Target Style", kParamGroupAi, styles, 8, 0,
+                                              "What the shot is for. The AI picks looks and settings to match.");
+        if (s) gPropSuite->propSetInt(s, kOfxParamPropEvaluateOnChange, 0, 0);
+        OfxPropertySetHandle ctx = DefineParam(kOfxParamTypeString, kParamAiContext, "Context for the AI", kParamGroupAi,
+                                               "Tell the AI what the video is and what you want, e.g. 'iPhone 15 Pro Apple Log, travel vlog at the beach, warm but natural skin'.");
+        if (ctx) {
+            gPropSuite->propSetString(ctx, kOfxParamPropStringMode, 0, kOfxParamStringIsMultiLine);
+            gPropSuite->propSetString(ctx, kOfxParamPropDefault, 0, "");
+            gPropSuite->propSetInt(ctx, kOfxParamPropAnimates, 0, 0);
+            gPropSuite->propSetInt(ctx, kOfxParamPropEvaluateOnChange, 0, 0);
+        }
+        OfxPropertySetHandle pv = DefineParam(kOfxParamTypeBoolean, kParamAiPreview, "Send frame preview", kParamGroupAi,
+                                              "Send a small preview image of the frame to the model (recommended). Off = statistics only.");
+        if (pv) {
+            gPropSuite->propSetInt(pv, kOfxParamPropDefault, 0, 1);
+            gPropSuite->propSetInt(pv, kOfxParamPropEvaluateOnChange, 0, 0);
+            gPropSuite->propSetInt(pv, kOfxParamPropAnimates, 0, 0);
+        }
+        DefineButton(kParamAiGeneratePrompt, "✦ Generate Color from Prompt (Offline) ✦", kParamGroupAi,
+                     "Applies complete multi-layer color grading from your prompt text without needing an API key.");
+        DefineButton(kParamAiTest, "Test Connection", kParamGroupAi, "Sends a tiny request to check the key, URL and model.");
+        DefineButton(kParamAiAnalyze, "Analyze Frame & Auto-Grade (API)", kParamGroupAi,
+                     "Analyses the current frame with the AI model and applies the suggested look and settings.");
+        DefineButton(kParamAiSaveKey, "Save API key on this computer", kParamGroupAi,
+                     "Stores key, URL and model in your user folder so every project can use them.");
+        OfxPropertySetHandle st = DefineParam(kOfxParamTypeString, kParamAiStatus, "Status", kParamGroupAi);
+        if (st) {
+            gPropSuite->propSetString(st, kOfxParamPropStringMode, 0, kOfxParamStringIsLabel);
+            gPropSuite->propSetString(st, kOfxParamPropDefault, 0, saved.apiKey.empty() ? Chroma::T("No API key yet.") : Chroma::T("API key loaded from this computer."));
+            gPropSuite->propSetInt(st, kOfxParamPropPersistant, 0, 0);
+            gPropSuite->propSetInt(st, kOfxParamPropAnimates, 0, 0);
+            gPropSuite->propSetInt(st, kOfxParamPropEvaluateOnChange, 0, 0);
+        }
+    }
+
     // ----- LUTs ------------------------------------------------------
     DefineGroup(kParamGroupLuts, "LUTs", true);
     {
@@ -542,6 +629,29 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
         DefineSlider(kParamLutIntensity, "Intensity", kParamGroupLuts, 100.0, 0.0, 200.0, "Creative look strength. Above 100% extrapolates the look.");
     }
 
+    // ----- Movie References / Cinema Grade --------------------------
+    DefineGroup(kParamGroupMovie, "Movie References / Cinema Grade", false);
+    DefineBool(kParamMovieEnable, "Enable", kParamGroupMovie, false);
+    {
+        const auto &names = Chroma::MovieReferenceNames();
+        std::vector<const char*> mn;
+        for (const auto &s : names) mn.push_back(s.c_str());
+        DefineChoice(kParamMovieRef, "Movie Reference", kParamGroupMovie, mn.data(), (int)mn.size(), 0,
+                     "16 iconic cinema references: Oppenheimer, Dune, Blade Runner 2049, Matrix, The Batman, Joker, Top Gun...");
+        DefineSlider(kParamMovieIntensity, "Movie Intensity", kParamGroupMovie, 100.0, 0.0, 200.0,
+                     "Strength of the movie grade. Above 100% extrapolates the palette.");
+        DefineSlider(kParamMovieWarmth, "Movie Warmth", kParamGroupMovie, 0.0, -50.0, 50.0,
+                     "Shifts the movie color temperature to adapt to your clip.");
+        DefineSlider(kParamMovieSkinProtect, "Skin Preservation", kParamGroupMovie, 75.0, 0.0, 100.0,
+                     "Intelligent human skin protection: preserves natural healthy skin tones even with heavy movie grades.");
+        DefineSlider(kParamMovieHighlightRoll, "Highlight Roll-off", kParamGroupMovie, 30.0, 0.0, 100.0,
+                     "Soft clip shoulder for organic analog highlights.");
+        DefineSlider(kParamMovieShadowLift, "Shadow Lift", kParamGroupMovie, 0.0, -50.0, 50.0,
+                     "Pedestal adjustment for cinema shadow depth.");
+        DefineButton(kParamMovieAutoMatch, "Auto-Match Reference", kParamGroupMovie,
+                     "Analyzes the frame, auto-exposes, balances white point, and applies the selected movie grade with skin protection.");
+    }
+
     // ----- Basic Adjustments ----------------------------------------
     DefineGroup(kParamGroupBasic, "Basic Adjustments", false);
     DefineBool(kParamBasicEnable, "Enable", kParamGroupBasic, false);
@@ -551,6 +661,8 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     DefineSlider(kParamSaturation, "Saturation", kParamGroupBasic, 1.0, 0.0, 2.0);
     DefineSlider(kParamContrast, "Contrast", kParamGroupBasic, 1.0, 0.0, 2.0, "Pivoted S-curve contrast.");
     DefineSlider(kParamHighlights, "Highlights", kParamGroupBasic, 0.0, -100.0, 100.0, "Recover (-) or boost (+) highlights.");
+    DefineSlider(kParamShadows, "Shadows", kParamGroupBasic, 0.0, -100.0, 100.0, "Lift (+) or deepen (-) shadows without crushing blacks.");
+    DefineSlider(kParamMidtones, "Midtones", kParamGroupBasic, 0.0, -100.0, 100.0, "Brighten (+) or deepen (-) midtones while preserving black and white points.");
     DefineSlider(kParamFade, "Fade", kParamGroupBasic, 0.0, 0.0, 100.0, "Matte / lifted blacks.");
     DefineSlider(kParamColourRichness, "Colour Richness", kParamGroupBasic, 0.0, 0.0, 100.0, "Vibrance: boosts muted colours more than saturated ones.");
     DefineSlider(kParamBleachBypass, "Bleach Bypass", kParamGroupBasic, 0.0, 0.0, 100.0, "Silver retention look: high contrast, low saturation.");
@@ -623,9 +735,12 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     DefineBool(kParamSplitEnable, "Enable", kParamGroupSplit, false);
     DefineSlider(kParamSplitHighHue, "Highlight Hue", kParamGroupSplit, 40.0, 0.0, 360.0);
     DefineSlider(kParamSplitHighSat, "Highlight Saturation", kParamGroupSplit, 0.0, 0.0, 100.0);
+    DefineSlider(kParamSplitMidHue, "Midtone Hue", kParamGroupSplit, 35.0, 0.0, 360.0);
+    DefineSlider(kParamSplitMidSat, "Midtone Saturation", kParamGroupSplit, 0.0, 0.0, 100.0);
     DefineSlider(kParamSplitShadowHue, "Shadow Hue", kParamGroupSplit, 210.0, 0.0, 360.0);
     DefineSlider(kParamSplitShadowSat, "Shadow Saturation", kParamGroupSplit, 0.0, 0.0, 100.0);
     DefineSlider(kParamSplitBalance, "Balance", kParamGroupSplit, 0.0, -100.0, 100.0, "Moves the pivot between shadows and highlights.");
+    DefineSlider(kParamFilmDensity, "Film Density", kParamGroupSplit, 0.0, 0.0, 100.0, "Subtle subtractive photochemical dye density (darkens saturated colors nicely without muddy greys).");
     DefineSlider(kParamSplitIntensity, "Intensity", kParamGroupSplit, 100.0, 0.0, 100.0);
 
     // ----- Skin Tones -----------------------------------------------
@@ -690,6 +805,7 @@ static OfxStatus ActionDescribeInContext(OfxImageEffectHandle effect, OfxPropert
     DefineSlider(kParamHaloSpread, "Spread", kParamGroupHalo, 5.0, 1.0, 20.0, "Blur radius of the bleed (relative to frame height).");
     DefineSlider(kParamHaloSmoothness, "Smoothness", kParamGroupHalo, 50.0, 0.0, 100.0, "Softness of the highlight threshold.");
     DefineSlider(kParamHaloInnerGlow, "Inner Glow", kParamGroupHalo, 50.0, 0.0, 100.0, "How much the glow also fills the bright area itself.");
+    DefineSlider(kParamHaloDiffusion, "Glow / Pro-Mist", kParamGroupHalo, 0.0, 0.0, 100.0, "Soft optical highlight bloom (Mist diffusion) layered smoothly with halation.");
     DefineSlider(kParamHaloIntensity, "Intensity", kParamGroupHalo, 0.0, 0.0, 100.0);
 
     gDescParamSet = nullptr;
@@ -718,9 +834,14 @@ static OfxStatus ActionCreateInstance(OfxImageEffectHandle effect) {
     H(kParamConversionLut, inst->pConvLut); H(kParamConversionOutput, inst->pConvOut);
     H(kParamCreativeLut, inst->pCreatLut); H(kParamLutIntensity, inst->pLutInt);
 
+    H(kParamMovieEnable, inst->pMovieEnable); H(kParamMovieRef, inst->pMovieRef); H(kParamMovieIntensity, inst->pMovieInt);
+    H(kParamMovieWarmth, inst->pMovieWarmth); H(kParamMovieSkinProtect, inst->pMovieSkinProtect);
+    H(kParamMovieHighlightRoll, inst->pMovieHighlightRoll); H(kParamMovieShadowLift, inst->pMovieShadowLift);
+
     H(kParamBasicEnable, inst->pBasicEnable); H(kParamExposure, inst->pExp); H(kParamTemperature, inst->pTemp);
     H(kParamTint, inst->pTint); H(kParamSaturation, inst->pSat); H(kParamContrast, inst->pCont);
-    H(kParamHighlights, inst->pHigh); H(kParamFade, inst->pFade); H(kParamColourRichness, inst->pRich);
+    H(kParamHighlights, inst->pHigh); H(kParamShadows, inst->pShadows); H(kParamMidtones, inst->pMidtones);
+    H(kParamFade, inst->pFade); H(kParamColourRichness, inst->pRich);
     H(kParamBleachBypass, inst->pBleach); H(kParamBasicIntensity, inst->pBasicInt);
 
     H(kParamBWEnable, inst->pBWEnable); H(kParamBWPreset, inst->pBWPreset); H(kParamBlackPoint, inst->pBP);
@@ -732,8 +853,9 @@ static OfxStatus ActionCreateInstance(OfxImageEffectHandle effect) {
     H(kParamFinishingEnable, inst->pFinEnable); H(kParamFinishingProfile, inst->pFinProfile); H(kParamFinishingIntensity, inst->pFinInt);
 
     H(kParamSplitEnable, inst->pSplitEnable); H(kParamSplitHighHue, inst->pSplitHighHue); H(kParamSplitHighSat, inst->pSplitHighSat);
+    H(kParamSplitMidHue, inst->pSplitMidHue); H(kParamSplitMidSat, inst->pSplitMidSat);
     H(kParamSplitShadowHue, inst->pSplitShadowHue); H(kParamSplitShadowSat, inst->pSplitShadowSat);
-    H(kParamSplitBalance, inst->pSplitBalance); H(kParamSplitIntensity, inst->pSplitInt);
+    H(kParamSplitBalance, inst->pSplitBalance); H(kParamFilmDensity, inst->pFilmDensity); H(kParamSplitIntensity, inst->pSplitInt);
 
     H(kParamSkinEnable, inst->pSkinEnable); H(kParamSkinPreset, inst->pSkinPreset); H(kParamSkinProtection, inst->pSkinProtect);
     H(kParamSkinHueShift, inst->pSkinHueShift); H(kParamSkinSmoothness, inst->pSkinSmooth); H(kParamSkinIntensity, inst->pSkinInt);
@@ -752,7 +874,10 @@ static OfxStatus ActionCreateInstance(OfxImageEffectHandle effect) {
 
     H(kParamHaloEnable, inst->pHaloEnable); H(kParamHaloPreset, inst->pHaloPreset); H(kParamHaloThreshold, inst->pHaloThresh);
     H(kParamHaloSpread, inst->pHaloSpread); H(kParamHaloSmoothness, inst->pHaloSmooth); H(kParamHaloInnerGlow, inst->pHaloInner);
-    H(kParamHaloIntensity, inst->pHaloInt);
+    H(kParamHaloDiffusion, inst->pHaloDiff); H(kParamHaloIntensity, inst->pHaloInt);
+
+    H(kParamAiProvider, inst->pAiProvider); H(kParamAiKey, inst->pAiKey); H(kParamAiBaseUrl, inst->pAiBaseUrl); H(kParamAiModel, inst->pAiModel);
+    H(kParamAiStyle, inst->pAiStyle); H(kParamAiContext, inst->pAiContext); H(kParamAiPreview, inst->pAiPreview); H(kParamAiStatus, inst->pAiStatus);
 
     OfxPropertySetHandle props = nullptr;
     gEffectSuite->getPropertySet(effect, &props);
@@ -774,6 +899,209 @@ static OfxStatus ActionDestroyInstance(OfxImageEffectHandle effect) {
 // ---------------------------------------------------------------------
 static inline void SetD(OfxParamHandle h, double v) { if (h) gParamSuite->paramSetValue(h, v); }
 static inline void SetI(OfxParamHandle h, int v) { if (h) gParamSuite->paramSetValue(h, v); }
+static inline void SetS(OfxParamHandle h, const std::string &v) { if (h) gParamSuite->paramSetValue(h, v.c_str()); }
+
+static void ApplyGrainPreset(PluginInstance *inst, int preset) {
+    auto set6 = [&](double size, double rough, double sh, double mid, double hi, double in) {
+        SetD(inst->pGrainSize, size); SetD(inst->pGrainRough, rough); SetD(inst->pGrainShad, sh);
+        SetD(inst->pGrainMid, mid); SetD(inst->pGrainHigh, hi); SetD(inst->pGrainInt, in);
+    };
+    switch (preset) {
+        case 0: set6(3.0, 70, 40, 90, 30, 65); break;  // 8mm Vintage
+        case 1: set6(2.2, 60, 30, 80, 25, 50); break;  // 16mm Indie
+        case 2: set6(1.4, 40, 20, 65, 15, 35); break;  // 35mm Fine
+        case 3: set6(1.8, 75, 50, 85, 45, 55); break;  // 35mm Dirty
+        case 4: set6(1.0, 25, 10, 40, 10, 20); break;  // 65mm Ultra-Clean
+        case 5: set6(2.0, 55, 35, 75, 30, 45); break;  // Documentary Raw
+        case 6: set6(1.6, 65, 45, 85, 40, 60); break;  // B&W Film Grain
+        default: break;
+    }
+}
+
+static void ApplyHaloPreset(PluginInstance *inst, int preset) {
+    auto set6 = [&](double th, double sp, double sm, double in, double df, double it) {
+        SetD(inst->pHaloThresh, th); SetD(inst->pHaloSpread, sp); SetD(inst->pHaloSmooth, sm);
+        SetD(inst->pHaloInner, in); SetD(inst->pHaloDiff, df); SetD(inst->pHaloInt, it);
+    };
+    switch (preset) {
+        case 0: set6(85, 6, 60, 40, 0, 30); break;   // Subtle 35mm
+        case 1: set6(80, 8, 50, 50, 12, 45); break;  // Classic Kodak 2383
+        case 2: set6(70, 12, 45, 65, 15, 65); break; // 16mm Red Glow
+        case 3: set6(75, 18, 70, 35, 45, 40); break; // Dream Bleed
+        default: break;
+    }
+}
+
+// ---------------------------------------------------------------------
+// AI assistant glue
+// ---------------------------------------------------------------------
+static Chroma::AiConfig ReadAiConfig(PluginInstance *inst) {
+    Chroma::AiConfig cfg = Chroma::LoadAiConfig();
+    std::string key = Chroma::TrimQuotesAndSpaces(FetchString(inst->pAiKey, 0.0));
+    std::string url = Chroma::TrimQuotesAndSpaces(FetchString(inst->pAiBaseUrl, 0.0));
+    std::string model = Chroma::TrimQuotesAndSpaces(FetchString(inst->pAiModel, 0.0));
+    if (!key.empty()) cfg.apiKey = key;
+    if (!url.empty()) cfg.baseUrl = url;
+    if (!model.empty()) cfg.model = model;
+    cfg.sendPreview = FetchBool(inst->pAiPreview, 0.0, true);
+    return cfg;
+}
+
+static void SetAiStatus(PluginInstance *inst, const std::string &text) { SetS(inst->pAiStatus, text); }
+
+// Grabs one frame through clipGetImage (hosts that allow it inside instanceChanged)
+static bool GrabFrameAt(PluginInstance *inst, OfxTime time, Chroma::FrameSnapshot &out) {
+    out = Chroma::FrameSnapshot();
+    OfxPropertySetHandle img = nullptr;
+    if (!inst->srcClip || gEffectSuite->clipGetImage(inst->srcClip, time, nullptr, &img) != kOfxStatOK || !img) return false;
+    ImageView v;
+    if (GetImageView(img, v)) {
+        int w = v.bounds.x2 - v.bounds.x1, h = v.bounds.y2 - v.bounds.y1;
+        if (w > 0 && h > 0 && v.rowBytes > 0) {
+            Chroma::BuildSnapshot(v.data, w, h, v.rowBytes / (int)sizeof(float), v.channels, true, 320, out);
+        }
+    }
+    gEffectSuite->clipReleaseImage(img);
+    return out.Valid();
+}
+
+// Grabs the current frame plus one a second before and after (so the AI sees the clip, not a single
+// instant). Falls back to the snapshot captured during the last render.
+static bool GrabFramesForAi(PluginInstance *inst, OfxTime time, std::vector<Chroma::FrameSnapshot> &frames) {
+    frames.clear();
+    Chroma::FrameSnapshot cur;
+    if (GrabFrameAt(inst, time, cur)) {
+        {
+            std::lock_guard<std::mutex> lock(inst->aiMutex);
+            inst->aiSnapshot = cur;
+            inst->aiSnapshotTime = time;
+            inst->aiCaptureWanted = false;
+        }
+        Chroma::FrameSnapshot before, after;
+        if (time >= 24.0 && GrabFrameAt(inst, time - 24.0, before)) frames.push_back(before);
+        frames.push_back(cur);
+        if (GrabFrameAt(inst, time + 24.0, after)) frames.push_back(after);
+        return true;
+    }
+    std::lock_guard<std::mutex> lock(inst->aiMutex);
+    if (inst->aiSnapshot.Valid()) { frames.push_back(inst->aiSnapshot); return true; }
+    inst->aiCaptureWanted = true;
+    return false;
+}
+
+// Applies the preview the user actually sees (camera conversion) before sending it to the model
+static void ConvertSnapshot(Chroma::FrameSnapshot &snap, int cameraProfile, int outGamma) {
+    if (cameraProfile <= 0) return;
+    for (size_t i = 0; i + 2 < snap.rgb.size(); i += 3) {
+        Chroma::RGBColor c = Chroma::ConvertCameraLogToRec709(Chroma::RGBColor(snap.rgb[i], snap.rgb[i + 1], snap.rgb[i + 2]), cameraProfile, outGamma);
+        snap.rgb[i] = c.r; snap.rgb[i + 1] = c.g; snap.rgb[i + 2] = c.b;
+    }
+}
+
+static void ResetGradingLayers(PluginInstance *inst) {
+    SetI(inst->pCreatLut, 0); SetD(inst->pLutInt, 100.0);
+    SetI(inst->pMovieEnable, 0); SetI(inst->pMovieRef, 0); SetD(inst->pMovieInt, 100.0);
+    SetD(inst->pMovieWarmth, 0.0); SetD(inst->pMovieSkinProtect, 75.0);
+    SetD(inst->pMovieHighlightRoll, 30.0); SetD(inst->pMovieShadowLift, 0.0);
+
+    SetI(inst->pBasicEnable, 0);
+    SetD(inst->pExp, 0.0); SetD(inst->pTemp, 0.0); SetD(inst->pTint, 0.0);
+    SetD(inst->pSat, 1.0); SetD(inst->pCont, 1.0); SetD(inst->pHigh, 0.0);
+    SetD(inst->pShadows, 0.0); SetD(inst->pMidtones, 0.0);
+    SetD(inst->pFade, 0.0); SetD(inst->pRich, 0.0); SetD(inst->pBleach, 0.0); SetD(inst->pBasicInt, 100.0);
+
+    SetI(inst->pBWEnable, 0); SetI(inst->pBWPreset, 0);
+    SetD(inst->pBP, 0.0); SetD(inst->pWP, 0.0); SetI(inst->pColorMode, 0); SetD(inst->pBWInt, 100.0);
+
+    SetI(inst->pFinEnable, 0); SetI(inst->pFinProfile, 0); SetD(inst->pFinInt, 100.0);
+
+    SetI(inst->pSplitEnable, 0);
+    SetD(inst->pSplitHighHue, 40.0); SetD(inst->pSplitHighSat, 0.0);
+    SetD(inst->pSplitMidHue, 35.0); SetD(inst->pSplitMidSat, 0.0);
+    SetD(inst->pSplitShadowHue, 210.0); SetD(inst->pSplitShadowSat, 0.0);
+    SetD(inst->pSplitBalance, 0.0); SetD(inst->pFilmDensity, 0.0); SetD(inst->pSplitInt, 100.0);
+
+    SetI(inst->pSkinEnable, 0); SetI(inst->pSkinPreset, 0);
+    SetD(inst->pSkinProtect, 0.0); SetD(inst->pSkinHueShift, 0.0);
+    SetD(inst->pSkinSmooth, 0.0); SetD(inst->pSkinInt, 100.0);
+
+    SetI(inst->pPunchEnable, 0); SetI(inst->pPunchPreset, 0);
+    SetD(inst->pRedBoost, 0.0); SetD(inst->pGreenBoost, 0.0); SetD(inst->pBlueBoost, 0.0);
+    SetD(inst->pCyanBoost, 0.0); SetD(inst->pMagBoost, 0.0); SetD(inst->pYelBoost, 0.0);
+    SetD(inst->pPunchInt, 100.0);
+
+    SetI(inst->pVigEnable, 0); SetD(inst->pVigAmount, 0.0); SetD(inst->pVigSize, 1.0);
+    SetD(inst->pVigFeather, 0.5); SetD(inst->pVigRound, 1.0); SetD(inst->pVigCX, 0.5); SetD(inst->pVigCY, 0.5);
+
+    SetI(inst->pGrainEnable, 0); SetI(inst->pGrainPreset, 7);
+    SetD(inst->pGrainSize, 1.5); SetD(inst->pGrainRough, 50.0); SetD(inst->pGrainShad, 25.0);
+    SetD(inst->pGrainMid, 80.0); SetD(inst->pGrainHigh, 30.0); SetD(inst->pGrainInt, 0.0);
+
+    SetI(inst->pHaloEnable, 0); SetI(inst->pHaloPreset, 4);
+    SetD(inst->pHaloThresh, 85.0); SetD(inst->pHaloSpread, 5.0); SetD(inst->pHaloSmooth, 50.0);
+    SetD(inst->pHaloInner, 50.0); SetD(inst->pHaloDiff, 0.0); SetD(inst->pHaloInt, 0.0);
+}
+
+static void ApplyAiSuggestion(PluginInstance *inst, const Chroma::AiSuggestion &s) {
+    ResetGradingLayers(inst);
+    struct Map { const char *name; OfxParamHandle h; bool isInt; OfxParamHandle enable; };
+    const Map table[] = {
+        {"CreativeLUT", inst->pCreatLut, true, nullptr}, {"LutIntensity", inst->pLutInt, false, nullptr},
+        {"FinishingProfile", inst->pFinProfile, true, inst->pFinEnable}, {"FinishingIntensity", inst->pFinInt, false, inst->pFinEnable},
+        {"Exposure", inst->pExp, false, inst->pBasicEnable}, {"Temperature", inst->pTemp, false, inst->pBasicEnable},
+        {"Tint", inst->pTint, false, inst->pBasicEnable}, {"Saturation", inst->pSat, false, inst->pBasicEnable},
+        {"Contrast", inst->pCont, false, inst->pBasicEnable}, {"Highlights", inst->pHigh, false, inst->pBasicEnable},
+        {"Shadows", inst->pShadows, false, inst->pBasicEnable}, {"Midtones", inst->pMidtones, false, inst->pBasicEnable},
+        {"Fade", inst->pFade, false, inst->pBasicEnable}, {"ColourRichness", inst->pRich, false, inst->pBasicEnable},
+        {"BleachBypass", inst->pBleach, false, inst->pBasicEnable}, {"BasicIntensity", inst->pBasicInt, false, inst->pBasicEnable},
+        {"BlackPoint", inst->pBP, false, inst->pBWEnable}, {"WhitePoint", inst->pWP, false, inst->pBWEnable},
+        {"BWIntensity", inst->pBWInt, false, inst->pBWEnable},
+        {"SplitHighHue", inst->pSplitHighHue, false, inst->pSplitEnable}, {"SplitHighSat", inst->pSplitHighSat, false, inst->pSplitEnable},
+        {"SplitMidHue", inst->pSplitMidHue, false, inst->pSplitEnable}, {"SplitMidSat", inst->pSplitMidSat, false, inst->pSplitEnable},
+        {"SplitShadowHue", inst->pSplitShadowHue, false, inst->pSplitEnable}, {"SplitShadowSat", inst->pSplitShadowSat, false, inst->pSplitEnable},
+        {"SplitBalance", inst->pSplitBalance, false, inst->pSplitEnable}, {"FilmDensity", inst->pFilmDensity, false, inst->pSplitEnable},
+        {"SplitIntensity", inst->pSplitInt, false, inst->pSplitEnable},
+        {"SkinProtection", inst->pSkinProtect, false, inst->pSkinEnable}, {"SkinHueShift", inst->pSkinHueShift, false, inst->pSkinEnable},
+        {"SkinSmoothness", inst->pSkinSmooth, false, inst->pSkinEnable}, {"SkinPreset", inst->pSkinPreset, true, inst->pSkinEnable},
+        {"SkinIntensity", inst->pSkinInt, false, inst->pSkinEnable},
+        {"RedBoost", inst->pRedBoost, false, inst->pPunchEnable}, {"YellowBoost", inst->pYelBoost, false, inst->pPunchEnable},
+        {"GreenBoost", inst->pGreenBoost, false, inst->pPunchEnable}, {"CyanBoost", inst->pCyanBoost, false, inst->pPunchEnable},
+        {"BlueBoost", inst->pBlueBoost, false, inst->pPunchEnable}, {"MagentaBoost", inst->pMagBoost, false, inst->pPunchEnable},
+        {"PunchIntensity", inst->pPunchInt, false, inst->pPunchEnable},
+        {"VigAmount", inst->pVigAmount, false, inst->pVigEnable}, {"VigSize", inst->pVigSize, false, inst->pVigEnable},
+        {"VigFeather", inst->pVigFeather, false, inst->pVigEnable}, {"VigRoundness", inst->pVigRound, false, inst->pVigEnable},
+        {"GrainIntensity", inst->pGrainInt, false, inst->pGrainEnable},
+        {"GrainSize", inst->pGrainSize, false, inst->pGrainEnable}, {"GrainRoughness", inst->pGrainRough, false, inst->pGrainEnable},
+        {"GrainShadows", inst->pGrainShad, false, inst->pGrainEnable}, {"GrainMidtones", inst->pGrainMid, false, inst->pGrainEnable},
+        {"GrainHighlights", inst->pGrainHigh, false, inst->pGrainEnable},
+        {"HaloIntensity", inst->pHaloInt, false, inst->pHaloEnable}, {"HaloThreshold", inst->pHaloThresh, false, inst->pHaloEnable},
+        {"HaloSpread", inst->pHaloSpread, false, inst->pHaloEnable}, {"HaloSmoothness", inst->pHaloSmooth, false, inst->pHaloEnable},
+        {"HaloInnerGlow", inst->pHaloInner, false, inst->pHaloEnable}, {"HaloDiffusion", inst->pHaloDiff, false, inst->pHaloEnable},
+        {"MovieReference", inst->pMovieRef, true, inst->pMovieEnable},
+        {"MovieIntensity", inst->pMovieInt, false, inst->pMovieEnable},
+        {"MovieWarmth", inst->pMovieWarmth, false, inst->pMovieEnable},
+        {"MovieSkinProtect", inst->pMovieSkinProtect, false, inst->pMovieEnable},
+        {"MovieHighlightRoll", inst->pMovieHighlightRoll, false, inst->pMovieEnable},
+        {"MovieShadowLift", inst->pMovieShadowLift, false, inst->pMovieEnable},
+    };
+    // Presets first (they fill several sliders), then explicit values override
+    auto git = s.params.find("GrainPreset");
+    if (git != s.params.end()) { SetI(inst->pGrainPreset, (int)git->second); ApplyGrainPreset(inst, (int)git->second); SetI(inst->pGrainEnable, 1); }
+    auto hit = s.params.find("HaloPreset");
+    if (hit != s.params.end()) { SetI(inst->pHaloPreset, (int)hit->second); ApplyHaloPreset(inst, (int)hit->second); SetI(inst->pHaloEnable, 1); }
+    for (const Map &m : table) {
+        auto it = s.params.find(m.name);
+        if (it == s.params.end() || !m.h) continue;
+        if (m.isInt) SetI(m.h, (int)it->second); else SetD(m.h, it->second);
+        if (m.enable) SetI(m.enable, 1);
+    }
+    if (s.cameraProfile > 0 && inst->pConvLut) {
+        SetI(inst->pConvLut, s.cameraProfile);
+    }
+    // Presets that were not mentioned but whose intensity was: make sure the preset menu reads "Custom"
+    if (git == s.params.end() && s.params.count("GrainIntensity")) SetI(inst->pGrainPreset, 7);
+    if (hit == s.params.end() && (s.params.count("HaloIntensity") || s.params.count("HaloDiffusion"))) SetI(inst->pHaloPreset, 4);
+}
 
 // Folder used for custom LUT browsing: the LUT Folder param, else the folder of the current file,
 // else the plugin's default LUT folder.
@@ -809,20 +1137,23 @@ static OfxStatus ActionInstanceChanged(OfxImageEffectHandle effect, OfxPropertyS
     // Touching a module's controls switches that module on (modules start disabled)
     if (userEdit) {
         struct ModuleMap { const char *const *params; int count; OfxParamHandle enable; };
+        static const char *movP[] = {kParamMovieRef, kParamMovieIntensity, kParamMovieWarmth, kParamMovieSkinProtect,
+                                     kParamMovieHighlightRoll, kParamMovieShadowLift};
         static const char *basicP[] = {kParamExposure, kParamTemperature, kParamTint, kParamSaturation, kParamContrast, kParamHighlights,
-                                       kParamFade, kParamColourRichness, kParamBleachBypass, kParamBasicIntensity};
+                                       kParamShadows, kParamMidtones, kParamFade, kParamColourRichness, kParamBleachBypass, kParamBasicIntensity};
         static const char *bwP[] = {kParamBWPreset, kParamBlackPoint, kParamWhitePoint, kParamColorMode, kParamBWIntensity};
         static const char *finP[] = {kParamFinishingProfile, kParamFinishingIntensity};
-        static const char *splitP[] = {kParamSplitHighHue, kParamSplitHighSat, kParamSplitShadowHue, kParamSplitShadowSat, kParamSplitBalance, kParamSplitIntensity};
+        static const char *splitP[] = {kParamSplitHighHue, kParamSplitHighSat, kParamSplitMidHue, kParamSplitMidSat,
+                                       kParamSplitShadowHue, kParamSplitShadowSat, kParamSplitBalance, kParamFilmDensity, kParamSplitIntensity};
         static const char *skinP[] = {kParamSkinPreset, kParamSkinProtection, kParamSkinHueShift, kParamSkinSmoothness, kParamSkinIntensity};
         static const char *punchP[] = {kParamPunchPreset, kParamRedBoost, kParamGreenBoost, kParamBlueBoost, kParamCyanBoost, kParamMagentaBoost, kParamYellowBoost, kParamPunchIntensity};
         static const char *vigP[] = {kParamVigAmount, kParamVigSize, kParamVigFeather, kParamVigRoundness, kParamVigCenterX, kParamVigCenterY};
         static const char *grainP[] = {kParamGrainPreset, kParamGrainSize, kParamGrainRoughness, kParamGrainShadows, kParamGrainMidtones, kParamGrainHighlights, kParamGrainIntensity};
-        static const char *haloP[] = {kParamHaloPreset, kParamHaloThreshold, kParamHaloSpread, kParamHaloSmoothness, kParamHaloInnerGlow, kParamHaloIntensity};
+        static const char *haloP[] = {kParamHaloPreset, kParamHaloThreshold, kParamHaloSpread, kParamHaloSmoothness, kParamHaloInnerGlow, kParamHaloDiffusion, kParamHaloIntensity};
         const ModuleMap modules[] = {
-            {basicP, 10, inst->pBasicEnable}, {bwP, 5, inst->pBWEnable}, {finP, 2, inst->pFinEnable},
-            {splitP, 6, inst->pSplitEnable}, {skinP, 5, inst->pSkinEnable}, {punchP, 8, inst->pPunchEnable},
-            {vigP, 6, inst->pVigEnable}, {grainP, 7, inst->pGrainEnable}, {haloP, 6, inst->pHaloEnable},
+            {movP, 6, inst->pMovieEnable}, {basicP, 12, inst->pBasicEnable}, {bwP, 5, inst->pBWEnable}, {finP, 2, inst->pFinEnable},
+            {splitP, 9, inst->pSplitEnable}, {skinP, 5, inst->pSkinEnable}, {punchP, 8, inst->pPunchEnable},
+            {vigP, 6, inst->pVigEnable}, {grainP, 7, inst->pGrainEnable}, {haloP, 7, inst->pHaloEnable},
         };
         for (const ModuleMap &m : modules) {
             for (int i = 0; i < m.count; ++i) {
@@ -854,7 +1185,8 @@ static OfxStatus ActionInstanceChanged(OfxImageEffectHandle effect, OfxPropertyS
         SetI(inst->pCreatLut, (cur >= nLooks) ? 0 : cur + 1);
     } else if (std::strcmp(paramName, kParamResetBasic) == 0) {
         SetD(inst->pExp, 0.0); SetD(inst->pTemp, 0.0); SetD(inst->pTint, 0.0); SetD(inst->pSat, 1.0); SetD(inst->pCont, 1.0);
-        SetD(inst->pHigh, 0.0); SetD(inst->pFade, 0.0); SetD(inst->pRich, 0.0); SetD(inst->pBleach, 0.0); SetD(inst->pBasicInt, 100.0);
+        SetD(inst->pHigh, 0.0); SetD(inst->pShadows, 0.0); SetD(inst->pMidtones, 0.0);
+        SetD(inst->pFade, 0.0); SetD(inst->pRich, 0.0); SetD(inst->pBleach, 0.0); SetD(inst->pBasicInt, 100.0);
     } else if (std::strcmp(paramName, kParamResetBW) == 0) {
         SetI(inst->pBWPreset, 0); SetD(inst->pBP, 0.0); SetD(inst->pWP, 0.0); SetI(inst->pColorMode, 0); SetD(inst->pBWInt, 100.0);
     } else if (std::strcmp(paramName, kParamCustomPrevLut) == 0 || std::strcmp(paramName, kParamCustomNextLut) == 0) {
@@ -930,32 +1262,177 @@ static OfxStatus ActionInstanceChanged(OfxImageEffectHandle effect, OfxPropertyS
         }
     } else if (userEdit && std::strcmp(paramName, kParamGrainPreset) == 0) {
         int preset = 0; gParamSuite->paramGetValue(inst->pGrainPreset, &preset);
-        auto set6 = [&](double size, double rough, double sh, double mid, double hi, double in) {
-            SetD(inst->pGrainSize, size); SetD(inst->pGrainRough, rough); SetD(inst->pGrainShad, sh);
-            SetD(inst->pGrainMid, mid); SetD(inst->pGrainHigh, hi); SetD(inst->pGrainInt, in);
-        };
-        switch (preset) {
-            case 0: set6(3.0, 70, 40, 90, 30, 65); break;  // 8mm Vintage
-            case 1: set6(2.2, 60, 30, 80, 25, 50); break;  // 16mm Indie
-            case 2: set6(1.4, 40, 20, 65, 15, 35); break;  // 35mm Fine
-            case 3: set6(1.8, 75, 50, 85, 45, 55); break;  // 35mm Dirty
-            case 4: set6(1.0, 25, 10, 40, 10, 20); break;  // 65mm Ultra-Clean
-            case 5: set6(2.0, 55, 35, 75, 30, 45); break;  // Documentary Raw
-            case 6: set6(1.6, 65, 45, 85, 40, 60); break;  // B&W Film Grain
-            default: break;
-        }
+        ApplyGrainPreset(inst, preset);
     } else if (userEdit && std::strcmp(paramName, kParamHaloPreset) == 0) {
         int preset = 0; gParamSuite->paramGetValue(inst->pHaloPreset, &preset);
-        auto set5 = [&](double th, double sp, double sm, double in, double it) {
-            SetD(inst->pHaloThresh, th); SetD(inst->pHaloSpread, sp); SetD(inst->pHaloSmooth, sm);
-            SetD(inst->pHaloInner, in); SetD(inst->pHaloInt, it);
-        };
-        switch (preset) {
-            case 0: set5(85, 6, 60, 40, 30); break;   // Subtle 35mm
-            case 1: set5(80, 8, 50, 50, 45); break;   // Classic Kodak 2383
-            case 2: set5(70, 12, 45, 65, 65); break;  // 16mm Red Glow
-            case 3: set5(75, 18, 70, 35, 40); break;  // Dream Bleed
-            default: break;
+        ApplyHaloPreset(inst, preset);
+    } else if (std::strcmp(paramName, kParamMovieAutoMatch) == 0) {
+        OfxTime time = 0.0;
+        gPropSuite->propGetDouble(inArgs, kOfxPropTime, 0, &time);
+        std::vector<Chroma::FrameSnapshot> frames;
+        if (!GrabFramesForAi(inst, time, frames) || frames.empty()) {
+            SetAiStatus(inst, Chroma::T("Play or step one frame in the viewer, then click Auto-Match again."));
+        } else {
+            Chroma::FrameSnapshot snapConv = frames[0];
+            Chroma::FrameStats rawStats = Chroma::ComputeFrameStats(snapConv);
+            int curConv = FetchInt(inst->pConvLut, time, 0);
+            int outGamma = FetchInt(inst->pConvOut, time, 0);
+            if (curConv == 0 && rawStats.looksLikeLog) {
+                curConv = 1; // Default to Apple iPhone Log if unmistakably flat log
+                SetI(inst->pConvLut, curConv);
+            }
+            if (curConv > 0) ConvertSnapshot(snapConv, curConv, outGamma);
+            Chroma::FrameStats stats = Chroma::ComputeFrameStats(snapConv);
+            if (stats.p50 > 0.05f && stats.p50 < 0.95f) {
+                double ev = std::log2(0.42 / (double)stats.p50) * 0.65;
+                if (ev > 2.5) ev = 2.5;
+                if (ev < -2.5) ev = -2.5;
+                SetD(inst->pExp, ev);
+            }
+            SetD(inst->pTemp, Chroma::clampf(stats.neutralizeTemperature, -25.0f, 25.0f));
+            SetD(inst->pTint, Chroma::clampf(stats.neutralizeTint, -18.0f, 18.0f));
+            SetD(inst->pCont, (stats.contrast < 0.45f) ? 1.18 : 1.04);
+            SetD(inst->pHigh, (stats.p99 > 0.94f) ? -25.0 : 0.0);
+            SetD(inst->pShadows, (stats.p1 < 0.03f && stats.p50 < 0.35f) ? 15.0 : 0.0);
+            SetI(inst->pBasicEnable, 1);
+            SetI(inst->pMovieEnable, 1);
+            SetD(inst->pMovieSkinProtect, 75.0);
+            SetD(inst->pMovieHighlightRoll, (stats.p99 > 0.90f) ? 45.0 : 30.0);
+            int movIdx = FetchInt(inst->pMovieRef, time, 0);
+            if (movIdx <= 0) {
+                movIdx = 1; // Default to Oppenheimer
+                SetI(inst->pMovieRef, movIdx);
+            }
+            std::string movName = (movIdx > 0 && movIdx <= Chroma::MovieReferenceCount()) ?
+                                  Chroma::MovieReferenceNames()[movIdx] : "Oppenheimer";
+            std::string msg = std::string(Chroma::T("Auto-Match applied: ")) + movName;
+            SetAiStatus(inst, msg);
+        }
+    } else if (userEdit && std::strcmp(paramName, kParamAiProvider) == 0) {
+        int pr = 0; gParamSuite->paramGetValue(inst->pAiProvider, &pr);
+        if (pr == 0) { // OpenAI
+            if (inst->pAiBaseUrl) gParamSuite->paramSetValue(inst->pAiBaseUrl, "https://api.openai.com/v1");
+            if (inst->pAiModel) gParamSuite->paramSetValue(inst->pAiModel, "gpt-4o-mini");
+            SetAiStatus(inst, Chroma::T("Provider: OpenAI (gpt-4o-mini). Introduce tu clave de OpenAI."));
+        } else if (pr == 1) { // MiniMax
+            if (inst->pAiBaseUrl) gParamSuite->paramSetValue(inst->pAiBaseUrl, "https://api.minimax.io/v1");
+            if (inst->pAiModel) gParamSuite->paramSetValue(inst->pAiModel, "MiniMax-M3.1-Flash");
+            SetAiStatus(inst, Chroma::T("Provider: MiniMax (M3.1-Flash). Nota: requiere saldo activo en minimax.io."));
+        } else if (pr == 2) { // Groq (Fast & Free tier)
+            if (inst->pAiBaseUrl) gParamSuite->paramSetValue(inst->pAiBaseUrl, "https://api.groq.com/openai/v1");
+            if (inst->pAiModel) gParamSuite->paramSetValue(inst->pAiModel, "llama-3.3-70b-versatile");
+            SetAiStatus(inst, Chroma::T("Provider: Groq (Llama-3.3-70b ultra rápido). Introduce tu API key de console.groq.com."));
+        } else { // Ollama / Local
+            if (inst->pAiBaseUrl) gParamSuite->paramSetValue(inst->pAiBaseUrl, "http://localhost:11434/v1");
+            if (inst->pAiModel) gParamSuite->paramSetValue(inst->pAiModel, "llama3.2-vision");
+            SetAiStatus(inst, Chroma::T("Provider: Local Ollama (100% offline y gratis en http://localhost:11434/v1)."));
+        }
+    } else if (std::strcmp(paramName, kParamAiGeneratePrompt) == 0) {
+        OfxTime time = 0.0;
+        gPropSuite->propGetDouble(inArgs, kOfxPropTime, 0, &time);
+        std::string context = Chroma::TrimQuotesAndSpaces(FetchString(inst->pAiContext, 0.0));
+        if (context.empty()) {
+            SetAiStatus(inst, Chroma::T("Escribe tus indicaciones en 'Context for the AI' (ej: 'Look The Batman oscuro para iPhone Log')."));
+        } else {
+            std::vector<Chroma::FrameSnapshot> frames;
+            GrabFramesForAi(inst, time, frames);
+            int curConv = FetchInt(inst->pConvLut, time, 0);
+            int outGamma = FetchInt(inst->pConvOut, time, 0);
+            Chroma::FrameStats stats;
+            const Chroma::FrameStats *statsPtr = nullptr;
+            if (!frames.empty() && frames[0].Valid()) {
+                Chroma::FrameSnapshot snap = frames[0];
+                if (curConv > 0) ConvertSnapshot(snap, curConv, outGamma);
+                stats = Chroma::ComputeFrameStats(snap);
+                statsPtr = &stats;
+            }
+            int styleIdx = FetchInt(inst->pAiStyle, 0.0, 0);
+            Chroma::AiStyle style = (styleIdx >= 0 && styleIdx < (int)Chroma::AiStyle::Count) ? (Chroma::AiStyle)styleIdx : Chroma::AiStyle::Auto;
+            Chroma::AiSuggestion s = Chroma::GeneratePromptGrade(context, statsPtr, style, curConv);
+            ApplyAiSuggestion(inst, s);
+            std::string msg = "✓ " + s.notes;
+            SetAiStatus(inst, msg);
+        }
+    } else if (std::strcmp(paramName, kParamAiTest) == 0) {
+        Chroma::AiConfig cfg = ReadAiConfig(inst);
+        if (cfg.apiKey.empty() && cfg.baseUrl.find("localhost") == std::string::npos && cfg.baseUrl.find("127.0.0.1") == std::string::npos) {
+            SetAiStatus(inst, Chroma::T("Introduce primero tu clave API (o usa el botón 'Generar desde Prompt Offline' sin clave)."));
+        } else {
+            SetAiStatus(inst, Chroma::T("Testing connection..."));
+            Chroma::AiResult r = Chroma::AiTestConnection(cfg);
+            if (r.ok) SetAiStatus(inst, std::string(Chroma::T("Connection OK")) + " - " + r.modelUsed + " - " + std::to_string(r.latencyMs) + " ms");
+            else SetAiStatus(inst, std::string(Chroma::T("Connection failed")) + ": " + r.error);
+        }
+    } else if (std::strcmp(paramName, kParamAiSaveKey) == 0) {
+        Chroma::AiConfig cfg = ReadAiConfig(inst);
+        std::string err;
+        if (cfg.apiKey.empty() && cfg.baseUrl.find("localhost") == std::string::npos) SetAiStatus(inst, Chroma::T("Enter your API key first (or save one on this computer)."));
+        else if (Chroma::SaveAiConfig(cfg, &err)) SetAiStatus(inst, std::string(Chroma::T("Saved to")) + " " + Chroma::AiConfigPath());
+        else SetAiStatus(inst, std::string(Chroma::T("Could not save")) + ": " + err);
+    } else if (std::strcmp(paramName, kParamAiAnalyze) == 0) {
+        Chroma::AiConfig cfg = ReadAiConfig(inst);
+        OfxTime time = 0.0;
+        gPropSuite->propGetDouble(inArgs, kOfxPropTime, 0, &time);
+        std::string context = Chroma::TrimQuotesAndSpaces(FetchString(inst->pAiContext, 0.0));
+
+        if (cfg.apiKey.empty() && cfg.baseUrl.find("localhost") == std::string::npos && cfg.baseUrl.find("127.0.0.1") == std::string::npos) {
+            // No API key provided: automatically run the built-in Intelligent Color Engine!
+            std::vector<Chroma::FrameSnapshot> frames;
+            GrabFramesForAi(inst, time, frames);
+            int curConv = FetchInt(inst->pConvLut, time, 0);
+            int outGamma = FetchInt(inst->pConvOut, time, 0);
+            Chroma::FrameStats stats;
+            const Chroma::FrameStats *statsPtr = nullptr;
+            if (!frames.empty() && frames[0].Valid()) {
+                Chroma::FrameSnapshot snap = frames[0];
+                if (curConv > 0) ConvertSnapshot(snap, curConv, outGamma);
+                stats = Chroma::ComputeFrameStats(snap);
+                statsPtr = &stats;
+            }
+            int styleIdx = FetchInt(inst->pAiStyle, 0.0, 0);
+            Chroma::AiStyle style = (styleIdx >= 0 && styleIdx < (int)Chroma::AiStyle::Count) ? (Chroma::AiStyle)styleIdx : Chroma::AiStyle::Auto;
+            Chroma::AiSuggestion s = Chroma::GeneratePromptGrade(context, statsPtr, style, curConv);
+            ApplyAiSuggestion(inst, s);
+            std::string msg = "✓ Sin API: Se aplicó gradación inteligente con Motor Offline Chroma Pro: " + s.notes;
+            SetAiStatus(inst, msg);
+        } else {
+            std::vector<Chroma::FrameSnapshot> frames;
+            if (!GrabFramesForAi(inst, time, frames)) {
+                SetAiStatus(inst, Chroma::T("No frame captured yet: play or step one frame in the viewer, then click again."));
+            } else {
+                int conv = FetchInt(inst->pConvLut, time, 0);
+                int outGamma = FetchInt(inst->pConvOut, time, 0);
+                for (auto &f : frames) ConvertSnapshot(f, conv, outGamma);
+                int styleIdx = FetchInt(inst->pAiStyle, 0.0, 0);
+                Chroma::AiStyle style = (styleIdx >= 0 && styleIdx < (int)Chroma::AiStyle::Count) ? (Chroma::AiStyle)styleIdx : Chroma::AiStyle::Auto;
+                std::string lang = (Chroma::CurrentUiLanguage() == Chroma::Lang::Spanish) ? "es" : "en";
+                SetAiStatus(inst, Chroma::T("Analyzing frame..."));
+                Chroma::AiResult r = Chroma::AiAnalyzeFrame(cfg, frames, style, conv, lang, context);
+                if (!r.ok) {
+                    SetAiStatus(inst, std::string(Chroma::T("Analysis failed")) + ": " + r.error);
+                } else {
+                    std::string msg;
+                    if (conv == 0 && r.suggestion.cameraProfile > 0) {
+                        SetI(inst->pConvLut, r.suggestion.cameraProfile);
+                        msg += std::string(Chroma::T("Camera conversion set to")) + " " + Chroma::CameraProfileName(r.suggestion.cameraProfile) + ". ";
+                    } else if (r.suggestion.looksLikeLog && conv == 0) {
+                        msg += std::string(Chroma::T("Looks like LOG footage: choose the camera profile in Conversion LUT")) +
+                               (r.suggestion.cameraGuess.empty() ? "" : " (" + r.suggestion.cameraGuess + ")") + ". ";
+                    }
+                    ApplyAiSuggestion(inst, r.suggestion);
+                    auto lk = r.suggestion.params.find("CreativeLUT");
+                    if (lk != r.suggestion.params.end() && lk->second > 0 && lk->second <= Chroma::CreativeLookCount())
+                        msg += std::string(Chroma::T("Look")) + ": " + Chroma::CreativeLookNames()[(size_t)lk->second] + ". ";
+                    msg += std::string(Chroma::T("Applied")) + " (" + std::to_string(r.suggestion.params.size()) + " " +
+                           Chroma::T("settings") + ", " + std::to_string(frames.size()) + " " + Chroma::T("frames") + ", " +
+                           std::to_string(r.latencyMs / 1000) + " s). " + r.suggestion.notes;
+                    SetAiStatus(inst, msg);
+                }
+                {
+                    std::lock_guard<std::mutex> lock(inst->aiMutex);
+                    inst->aiCaptureWanted = false;
+                }
+            }
         }
     } else {
         return kOfxStatReplyDefault;
@@ -1078,6 +1555,7 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
             gp.haloRadiusPx = std::max(1.0f, sp.haloSpread * 0.004f * (float)(win.y2 - win.y1));
             gp.haloInner = Chroma::clampf(sp.haloInner / 100.0f);
             gp.haloAmount = Chroma::clampf(sp.haloInt / 100.0f) * 0.7f;
+            gp.haloDiff = Chroma::clampf(sp.haloDiff / 100.0f) * 0.65f;
 
             std::string err;
             bool ok = false;
@@ -1086,6 +1564,29 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
 #else
             ok = Chroma::OpenCLRenderFrame(queue, src.data, dst.data, gp, lutPtr, cp.Hash(), &err);
 #endif
+            // AI snapshot of the source (captures automatically on first render or frame time change)
+            bool wantSnap = false;
+            {
+                std::lock_guard<std::mutex> lock(inst->aiMutex);
+                wantSnap = inst->aiCaptureWanted || !inst->aiSnapshot.Valid() || std::fabs(time - inst->aiSnapshotTime) > 1e-4;
+            }
+            if (ok && wantSnap && frameW > 0 && frameH > 0) {
+                std::vector<float> host;
+                size_t bytes = (size_t)frameH * (size_t)src.rowBytes;
+#if defined(__APPLE__)
+                bool got = Chroma::MetalReadBuffer(queue, src.data, bytes, host);
+#else
+                bool got = Chroma::OpenCLReadBuffer(queue, src.data, bytes, host);
+#endif
+                if (got && host.size() >= (size_t)frameH * (src.rowBytes / sizeof(float))) {
+                    Chroma::FrameSnapshot snap;
+                    Chroma::BuildSnapshot(host.data(), frameW, frameH, src.rowBytes / (int)sizeof(float), src.channels, true, 320, snap);
+                    std::lock_guard<std::mutex> lock(inst->aiMutex);
+                    inst->aiSnapshot = snap;
+                    inst->aiSnapshotTime = time;
+                    inst->aiCaptureWanted = false;
+                }
+            }
             gEffectSuite->clipReleaseImage(srcImg);
             gEffectSuite->clipReleaseImage(dstImg);
             return ok ? kOfxStatOK : kOfxStatFailed;
@@ -1136,6 +1637,23 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
             }
         }
     });
+
+    // AI snapshot of the source (CPU path; captures automatically on first render or frame time change)
+    {
+        bool wantSnap = false;
+        {
+            std::lock_guard<std::mutex> lock(inst->aiMutex);
+            wantSnap = inst->aiCaptureWanted || !inst->aiSnapshot.Valid() || std::fabs(time - inst->aiSnapshotTime) > 1e-4;
+        }
+        if (wantSnap && frameW > 0 && frameH > 0 && src.rowBytes > 0) {
+            Chroma::FrameSnapshot snap;
+            Chroma::BuildSnapshot(src.data, frameW, frameH, src.rowBytes / (int)sizeof(float), src.channels, true, 320, snap);
+            std::lock_guard<std::mutex> lock(inst->aiMutex);
+            inst->aiSnapshot = snap;
+            inst->aiSnapshotTime = time;
+            inst->aiCaptureWanted = false;
+        }
+    }
 
     // Pass 2: halation (needs the fully graded frame)
     if (sp.doHalo) {

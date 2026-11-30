@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. v1.0.4)'
+        description: 'Release version (e.g. v1.1.0)'
         required: true
-        default: 'v1.0.4'
+        default: 'v1.1.0'
 
 permissions:
   contents: write
@@ -94,9 +94,10 @@ jobs:
 
       - name: Create macOS Distributable Archive
         run: |
-          mkdir -p macos_dist/ChromaPro_macOS
+          mkdir -p macos_dist/ChromaPro_macOS/tools
           cp -R dist/DaVinci_Resolve_Pack macos_dist/ChromaPro_macOS/dist
           cp -R dist/ChromaPro.ofx.bundle macos_dist/ChromaPro_macOS/dist/
+          cp tools/ChromaPro_Studio_Workflow.py macos_dist/ChromaPro_macOS/tools/
           cp installer_app.py macos_dist/ChromaPro_macOS/
           cp ChromaPro_Installer_macOS.command macos_dist/ChromaPro_macOS/
           cp installers/install_mac.sh macos_dist/ChromaPro_macOS/
@@ -140,9 +141,10 @@ jobs:
 
       - name: Create Linux Distributable Archive
         run: |
-          mkdir -p linux_dist/ChromaPro_Linux
+          mkdir -p linux_dist/ChromaPro_Linux/tools
           cp -R dist/DaVinci_Resolve_Pack linux_dist/ChromaPro_Linux/dist
           cp -R dist/ChromaPro.ofx.bundle linux_dist/ChromaPro_Linux/dist/
+          cp tools/ChromaPro_Studio_Workflow.py linux_dist/ChromaPro_Linux/tools/
           cp installer_app.py linux_dist/ChromaPro_Linux/
           cp ChromaPro_Installer_Linux.desktop linux_dist/ChromaPro_Linux/
           cp installers/install_linux.sh linux_dist/ChromaPro_Linux/
@@ -210,9 +212,10 @@ jobs:
             ```
 
             ### ✨ Contenido
-            * **Plugin OpenFX con render GPU** (Metal en macOS, OpenCL en Windows/Linux; Effects Library → Color): conversión de cámara Log → Rec.709, 65 looks creativos, 13 perfiles de acabado, skin tones, split toning, color punch, viñeta, grano y halación real con desenfoque.
-            * **51 LUTs de conversión** (17 perfiles × Gamma 2.4 / Gamma 2.2 / sRGB), **65 LUTs creativas** y **13 Finishing** en `.cube` 33³.
-            * **DCTL GPU** con el mismo motor de color (Metal / CUDA / OpenCL).
+            * **Plugin OpenFX con render GPU** (Metal en macOS, OpenCL en Windows/Linux; Effects Library → Color): conversión de cámara Log → Rec.709, 65 looks creativos fotoquímicos, 16 Movie References, 13 perfiles de acabado, tonos de piel, split toning 3-vías + film density, color punch, viñeta, grano, halación real + Glow Pro-Mist y Asistente IA (visión + motor offline desde prompt).
+            * **145 LUTs `.cube` (33³)**: **51 de conversión** (17 perfiles × Gamma 2.4 / Gamma 2.2 / sRGB), **65 creativas**, **16 Movie References** y **13 Finishing**.
+            * **DCTL GPU** (`Chroma_Pro.dctl`) con el mismo motor de color, Movie References y grano animado (`TIMELINE_FRAME_INDEX`).
+            * **Flujo Multicapa Resolve** (`ChromaPro_Studio_Workflow.py`): crea Color Groups Pre/Post-Clip y capas Node Stack en todo el timeline.
           files: |
             release_assets/ChromaPro_Windows_Setup.exe
             release_assets/ChromaPro_macOS.zip

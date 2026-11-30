@@ -16,6 +16,17 @@ DEFINE_UI_PARAMS(p_creative_look, Creative LUT, DCTLUI_COMBO_BOX, 0, { 0, 1, 2, 
 // @@CREATIVE_COMBO_END@@
 DEFINE_UI_PARAMS(p_look_intensity, Creative Intensity, DCTLUI_SLIDER_FLOAT, 100.0, 0.0, 200.0, 1.0)
 
+// --- Movie References ---
+DEFINE_UI_PARAMS(p_movie_enable, Movie Reference: Enable, DCTLUI_CHECK_BOX, 1)
+// @@MOVIE_COMBO_BEGIN@@
+DEFINE_UI_PARAMS(p_movie_ref, Movie Reference, DCTLUI_COMBO_BOX, 0, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 }, { "None", "01 Oppenheimer (Vision3 70mm)", "02 Dune (Arrakis Golden Amber)", "03 Blade Runner 2049 (Neon Teal & Orange)", "04 The Matrix (Emerald Green Shadow)", "05 The Batman (Dark Amber Noir)", "06 Joker (70s Gotham Olive Cyan)", "07 Top Gun: Maverick (Golden Hour Cobalt)", "08 Mad Max: Fury Road (Turquoise & Sand)", "09 The Godfather (Prince of Darkness)", "10 Grand Budapest Hotel (Pastel Symphony)", "11 Fight Club (Acid Grimy Shadow)", "12 La La Land (Technicolor Romance)", "13 Interstellar (Cosmic 65mm Film)", "14 Amelie (Paris Warm Green)", "15 Drive (LA Neon Night)", "16 Euphoria (Ektachrome Glow)" })
+// @@MOVIE_COMBO_END@@
+DEFINE_UI_PARAMS(p_movie_intensity, Movie Intensity, DCTLUI_SLIDER_FLOAT, 100.0, 0.0, 200.0, 1.0)
+DEFINE_UI_PARAMS(p_movie_warmth, Movie Warmth, DCTLUI_SLIDER_FLOAT, 0.0, -50.0, 50.0, 0.5)
+DEFINE_UI_PARAMS(p_movie_skin_protect, Movie Skin Protect, DCTLUI_SLIDER_FLOAT, 75.0, 0.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(p_movie_hi_roll, Movie Highlight Roll, DCTLUI_SLIDER_FLOAT, 30.0, 0.0, 100.0, 1.0)
+DEFINE_UI_PARAMS(p_movie_shadow_lift, Movie Shadow Lift, DCTLUI_SLIDER_FLOAT, 0.0, -50.0, 50.0, 0.5)
+
 // --- Basic Adjustments ---
 DEFINE_UI_PARAMS(p_basic_enable, Basic Adjustments: Enable, DCTLUI_CHECK_BOX, 1)
 DEFINE_UI_PARAMS(p_exposure, Exposure (EV), DCTLUI_SLIDER_FLOAT, 0.0, -5.0, 5.0, 0.01)
@@ -24,6 +35,8 @@ DEFINE_UI_PARAMS(p_tint, Tint, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 0.1)
 DEFINE_UI_PARAMS(p_saturation, Saturation, DCTLUI_SLIDER_FLOAT, 1.0, 0.0, 2.0, 0.01)
 DEFINE_UI_PARAMS(p_contrast, Contrast, DCTLUI_SLIDER_FLOAT, 1.0, 0.0, 2.0, 0.01)
 DEFINE_UI_PARAMS(p_highlights, Highlights, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 0.1)
+DEFINE_UI_PARAMS(p_shadows, Shadows, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 0.1)
+DEFINE_UI_PARAMS(p_midtones, Midtones, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 0.1)
 DEFINE_UI_PARAMS(p_fade, Fade, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.1)
 DEFINE_UI_PARAMS(p_colour_richness, Colour Richness, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.1)
 DEFINE_UI_PARAMS(p_bleach_bypass, Bleach Bypass, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.1)
@@ -41,13 +54,16 @@ DEFINE_UI_PARAMS(p_fin_enable, Finishing Tones: Enable, DCTLUI_CHECK_BOX, 1)
 DEFINE_UI_PARAMS(p_fin_profile, Finishing Profile, DCTLUI_COMBO_BOX, 0, { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 }, { "None", "01 Hollywood Glow", "02 Gold Mist", "03 Deep Teal & Orange", "04 Vintage Print Kodak 2383", "05 Pastel Dream", "06 Fuji Film Stock 3510", "07 Silverscreen Mono", "08 High Fashion Editorial", "09 Nordic Cold Grade", "10 Desert Sun Warmth", "11 Moody Shadow Balance", "12 Clean Commercial Pop", "13 Cinematic Soft Rolloff" })
 DEFINE_UI_PARAMS(p_fin_intensity, Finishing Intensity, DCTLUI_SLIDER_FLOAT, 100.0, 0.0, 100.0, 1.0)
 
-// --- Split Toning ---
+// --- Split Toning & Photochemical Density ---
 DEFINE_UI_PARAMS(p_split_enable, Split Tone: Enable, DCTLUI_CHECK_BOX, 1)
 DEFINE_UI_PARAMS(p_split_high_hue, Highlight Hue, DCTLUI_SLIDER_FLOAT, 40.0, 0.0, 360.0, 1.0)
 DEFINE_UI_PARAMS(p_split_high_sat, Highlight Saturation, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.1)
+DEFINE_UI_PARAMS(p_split_mid_hue, Midtone Hue, DCTLUI_SLIDER_FLOAT, 35.0, 0.0, 360.0, 1.0)
+DEFINE_UI_PARAMS(p_split_mid_sat, Midtone Saturation, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.1)
 DEFINE_UI_PARAMS(p_split_shadow_hue, Shadow Hue, DCTLUI_SLIDER_FLOAT, 210.0, 0.0, 360.0, 1.0)
 DEFINE_UI_PARAMS(p_split_shadow_sat, Shadow Saturation, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.1)
 DEFINE_UI_PARAMS(p_split_balance, Split Balance, DCTLUI_SLIDER_FLOAT, 0.0, -100.0, 100.0, 0.1)
+DEFINE_UI_PARAMS(p_film_density, Film Density, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.5)
 DEFINE_UI_PARAMS(p_split_intensity, Split Intensity, DCTLUI_SLIDER_FLOAT, 100.0, 0.0, 100.0, 1.0)
 
 // --- Skin Tones ---
@@ -84,9 +100,11 @@ DEFINE_UI_PARAMS(p_grain_shadows, Grain Shadows, DCTLUI_SLIDER_FLOAT, 25.0, 0.0,
 DEFINE_UI_PARAMS(p_grain_mid, Grain Midtones, DCTLUI_SLIDER_FLOAT, 80.0, 0.0, 100.0, 1.0)
 DEFINE_UI_PARAMS(p_grain_high, Grain Highlights, DCTLUI_SLIDER_FLOAT, 30.0, 0.0, 100.0, 1.0)
 DEFINE_UI_PARAMS(p_grain_amount, Grain Intensity, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.5)
+DEFINE_UI_PARAMS(p_grain_animate, Grain Animate (Timeline), DCTLUI_CHECK_BOX, 1)
 DEFINE_UI_PARAMS(p_grain_seed, Grain Seed, DCTLUI_SLIDER_INT, 1, 1, 250, 1)
 DEFINE_UI_PARAMS(p_halo_enable, Halation: Enable, DCTLUI_CHECK_BOX, 1)
 DEFINE_UI_PARAMS(p_halo_thresh, Halation Threshold, DCTLUI_SLIDER_FLOAT, 85.0, 50.0, 100.0, 0.5)
+DEFINE_UI_PARAMS(p_halo_diff, Glow / Pro-Mist, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.5)
 DEFINE_UI_PARAMS(p_halo_amount, Halation Intensity, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 100.0, 0.5)
 
 // -----------------------------------------------------------------------------
@@ -214,6 +232,11 @@ __DEVICE__ float cp_decode_bmd5(float v) {
     if (v < D * 0.005f + E) return (v - E) / D;
     return _expf((v - C) / A) - B;
 }
+__DEVICE__ float cp_decode_bmd4(float v) {
+    const float A = 0.108f, B = 0.0085f, C = 0.564215f, D = 8.0f, E = 0.05926f;
+    if (v < D * 0.005f + E) return (v - E) / D;
+    return _expf((v - C) / A) - B;
+}
 __DEVICE__ float cp_decode_flog(float v) {
     const float a = 0.555556f, b = 0.009468f, c = 0.344676f, d = 0.790453f, e = 8.735631f, f = 0.092864f;
     if (v >= 0.100537775223865f) return (cp_pow10((v - d) / c) - b) / a;
@@ -272,7 +295,7 @@ __DEVICE__ float cp_decode_log(int profile, float v) {
         case 6: return cp_decode_clog3(v);
         case 7: return cp_decode_vlog(v);
         case 8: return cp_decode_bmd5(v);
-        case 9: return cp_decode_bmd5(v);
+        case 9: return cp_decode_bmd4(v);
         case 10: return cp_decode_flog(v);
         case 11: return cp_decode_flog2(v);
         case 12: return cp_decode_dlog(v);
@@ -312,7 +335,7 @@ __DEVICE__ float3 cp_camera_to_709(int profile, float3 c) {
         m00 = 1.5684456f; m01 = -0.5227164f; m02 = -0.0457288f;
         m10 = -0.0863610f; m11 = 1.3449762f; m12 = -0.2586152f;
         m20 = -0.0520426f; m21 = -0.2491467f; m22 = 1.3011893f;
-    } else if (profile == 12 || profile == 13) {                                      // D-Gamut
+    } else if (profile == 12) {                                                        // D-Gamut (DJI D-Log; D-Log M is Rec.709)
         m00 = 1.6747231f; m01 = -0.5797890f; m02 = -0.0949341f;
         m10 = -0.0980878f; m11 = 1.3339840f; m12 = -0.2358960f;
         m20 = -0.0409671f; m21 = -0.2429837f; m22 = 1.2839508f;
@@ -334,14 +357,36 @@ __DEVICE__ float3 cp_camera_to_709(int profile, float3 c) {
                        m20 * c.x + m21 * c.y + m22 * c.z);
 }
 
+__DEVICE__ float cp_tone_curve_encoded(float stops) {
+    // Same calibrated curve as ColorScience.cpp (monotone cubic through the control points)
+    const float xs[16] = {-9.0f, -7.0f, -6.0f, -5.0f, -4.0f, -3.0f, -2.0f, -1.0f, 0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 8.0f};
+    const float ys[16] = {0.000f, 0.008f, 0.018f, 0.036f, 0.068f, 0.115f, 0.182f, 0.285f, 0.420f, 0.585f, 0.730f, 0.840f, 0.915f, 0.962f, 0.988f, 1.000f};
+    if (stops <= xs[0]) return ys[0];
+    if (stops >= xs[15]) return ys[15];
+    float d[15];
+    for (int i = 0; i < 15; ++i) d[i] = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
+    float m[16];
+    m[0] = d[0]; m[15] = d[14];
+    for (int i = 1; i < 15; ++i) m[i] = (d[i - 1] * d[i] <= 0.0f) ? 0.0f : 0.5f * (d[i - 1] + d[i]);
+    for (int i = 0; i < 15; ++i) {
+        if (d[i] == 0.0f) { m[i] = 0.0f; m[i + 1] = 0.0f; continue; }
+        float a = m[i] / d[i], b = m[i + 1] / d[i];
+        float h = a * a + b * b;
+        if (h > 9.0f) { float t = 3.0f / _sqrtf(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    int i = 0;
+    while (i < 14 && stops > xs[i + 1]) ++i;
+    float h = xs[i + 1] - xs[i];
+    float t = (stops - xs[i]) / h;
+    float t2 = t * t, t3 = t2 * t;
+    float h00 = 2.0f * t3 - 3.0f * t2 + 1.0f, h10 = t3 - 2.0f * t2 + t, h01 = -2.0f * t3 + 3.0f * t2, h11 = t3 - t2;
+    return cp_clamp01(h00 * ys[i] + h10 * h * m[i] + h01 * ys[i + 1] + h11 * h * m[i + 1]);
+}
+
 __DEVICE__ float cp_tonemap(float x) {
-    const float gammaC = 1.12f;
-    const float scale = 0.117f / _powf(0.18f, gammaC);
-    const float ks = 0.55f;
-    if (x <= 0.0f) return 0.0f;
-    float y = scale * _powf(x, gammaC);
-    if (y > ks) y = ks + (1.0f - ks) * (1.0f - _expf(-(y - ks) / (1.0f - ks)));
-    return cp_clamp01(y);
+    if (x <= 1e-7f) return 0.0f;
+    float stops = _log2f(x / 0.18f);
+    return cp_pow(cp_tone_curve_encoded(stops), 2.4f);
 }
 
 __DEVICE__ float cp_encode_output(int outGamma, float d) {
@@ -358,19 +403,40 @@ __DEVICE__ float cp_encode_output(int outGamma, float d) {
 __DEVICE__ float3 cp_convert_camera(float3 in, int profile, int outGamma) {
     float3 c = make_float3(cp_decode_log(profile, in.x), cp_decode_log(profile, in.y), cp_decode_log(profile, in.z));
     c = cp_camera_to_709(profile, c);
-    // soft gamut compression towards luminance
+    // ACES-style smooth gamut compression in achromatic metric
     {
-        float y = _fmaxf(0.0f, cp_luma(c));
-        float minc = _fminf(c.x, _fminf(c.y, c.z));
-        float knee = 0.08f * y + 1e-5f;
-        if (minc < knee && y > 1e-7f) {
-            float target = knee * _expf((minc - knee) / knee);
-            float t = cp_clamp01(1.0f - (target - y) / (minc - y));
-            c = cp_lerp3(c, make_float3(y, y, y), t);
+        float ach = _fmaxf(c.x, _fmaxf(c.y, c.z));
+        if (ach > 1e-6f) {
+            const float thr = 0.80f;
+            const float span = 1.0f - thr;
+            float dx = (ach - c.x) / ach;
+            if (dx > thr) { float cd = thr + span * (1.0f - _expf(-(dx - thr) / span)); c.x = ach * (1.0f - cd); }
+            float dy = (ach - c.y) / ach;
+            if (dy > thr) { float cd = thr + span * (1.0f - _expf(-(dy - thr) / span)); c.y = ach * (1.0f - cd); }
+            float dz = (ach - c.z) / ach;
+            if (dz > thr) { float cd = thr + span * (1.0f - _expf(-(dz - thr) / span)); c.z = ach * (1.0f - cd); }
         }
         c = make_float3(_fmaxf(0.0f, c.x), _fmaxf(0.0f, c.y), _fmaxf(0.0f, c.z));
     }
-    c = make_float3(cp_tonemap(c.x), cp_tonemap(c.y), cp_tonemap(c.z));
+    // Path-to-white + hybrid luminance/channel tone mapping
+    {
+        float y = _fmaxf(0.0f, cp_luma(c));
+        if (y > 0.55f) {
+            float desat = 0.35f * cp_smoothstep(0.55f, 4.50f, y);
+            c = cp_lerp3(c, make_float3(y, y, y), desat);
+            y = _fmaxf(0.0f, cp_luma(c));
+        }
+        float tmR = cp_tonemap(c.x), tmG = cp_tonemap(c.y), tmB = cp_tonemap(c.z);
+        if (y > 1e-6f) {
+            float tmY = cp_tonemap(y);
+            float scaleY = tmY / y;
+            c = make_float3(cp_lerp(tmR, cp_clamp01(c.x * scaleY), 0.65f),
+                            cp_lerp(tmG, cp_clamp01(c.y * scaleY), 0.65f),
+                            cp_lerp(tmB, cp_clamp01(c.z * scaleY), 0.65f));
+        } else {
+            c = make_float3(tmR, tmG, tmB);
+        }
+    }
     return make_float3(cp_encode_output(outGamma, c.x), cp_encode_output(outGamma, c.y), cp_encode_output(outGamma, c.z));
 }
 
@@ -381,18 +447,24 @@ typedef struct {
     float sl_r, sl_g, sl_b;   // CDL slope
     float of_r, of_g, of_b;   // CDL offset
     float pw_r, pw_g, pw_b;   // CDL power
+    float m00, m01, m02;      // 3x3 dye crosstalk matrix (linear light)
+    float m10, m11, m12;
+    float m20, m21, m22;
     float gammaMid;
     float contrast, pivot, lift, gainWhite, toe, shoulder;
     float sT_r, sT_g, sT_b;   // shadow tint
     float mT_r, mT_g, mT_b;   // mid tint
     float hT_r, hT_g, hT_b;   // highlight tint
     int numWindows;
-    float wC0, wW0, wH0, wS0;
-    float wC1, wW1, wH1, wS1;
-    float wC2, wW2, wH2, wS2;
-    float wC3, wW3, wH3, wS3;
+    float wC0, wW0, wH0, wS0, wL0;
+    float wC1, wW1, wH1, wS1, wL1;
+    float wC2, wW2, wH2, wS2, wL2;
+    float wC3, wW3, wH3, wS3, wL3;
+    float wC4, wW4, wH4, wS4, wL4;
+    float wC5, wW5, wH5, wS5, wL5;
     float hueRotate;
     float saturation, satShadows, satHighs, vibrance, density, highlightDesat, mono;
+    float neutralProtect;
 } LookParams;
 
 __DEVICE__ LookParams cp_look_default() {
@@ -400,18 +472,24 @@ __DEVICE__ LookParams cp_look_default() {
     p.sl_r = 1.0f; p.sl_g = 1.0f; p.sl_b = 1.0f;
     p.of_r = 0.0f; p.of_g = 0.0f; p.of_b = 0.0f;
     p.pw_r = 1.0f; p.pw_g = 1.0f; p.pw_b = 1.0f;
+    p.m00 = 1.0f; p.m01 = 0.0f; p.m02 = 0.0f;
+    p.m10 = 0.0f; p.m11 = 1.0f; p.m12 = 0.0f;
+    p.m20 = 0.0f; p.m21 = 0.0f; p.m22 = 1.0f;
     p.gammaMid = 1.0f;
     p.contrast = 1.0f; p.pivot = 0.435f; p.lift = 0.0f; p.gainWhite = 1.0f; p.toe = 0.0f; p.shoulder = 0.0f;
     p.sT_r = 0.0f; p.sT_g = 0.0f; p.sT_b = 0.0f;
     p.mT_r = 0.0f; p.mT_g = 0.0f; p.mT_b = 0.0f;
     p.hT_r = 0.0f; p.hT_g = 0.0f; p.hT_b = 0.0f;
     p.numWindows = 0;
-    p.wC0 = 0.0f; p.wW0 = 30.0f; p.wH0 = 0.0f; p.wS0 = 1.0f;
-    p.wC1 = 0.0f; p.wW1 = 30.0f; p.wH1 = 0.0f; p.wS1 = 1.0f;
-    p.wC2 = 0.0f; p.wW2 = 30.0f; p.wH2 = 0.0f; p.wS2 = 1.0f;
-    p.wC3 = 0.0f; p.wW3 = 30.0f; p.wH3 = 0.0f; p.wS3 = 1.0f;
+    p.wC0 = 0.0f; p.wW0 = 30.0f; p.wH0 = 0.0f; p.wS0 = 1.0f; p.wL0 = 1.0f;
+    p.wC1 = 0.0f; p.wW1 = 30.0f; p.wH1 = 0.0f; p.wS1 = 1.0f; p.wL1 = 1.0f;
+    p.wC2 = 0.0f; p.wW2 = 30.0f; p.wH2 = 0.0f; p.wS2 = 1.0f; p.wL2 = 1.0f;
+    p.wC3 = 0.0f; p.wW3 = 30.0f; p.wH3 = 0.0f; p.wS3 = 1.0f; p.wL3 = 1.0f;
+    p.wC4 = 0.0f; p.wW4 = 30.0f; p.wH4 = 0.0f; p.wS4 = 1.0f; p.wL4 = 1.0f;
+    p.wC5 = 0.0f; p.wW5 = 30.0f; p.wH5 = 0.0f; p.wS5 = 1.0f; p.wL5 = 1.0f;
     p.hueRotate = 0.0f;
     p.saturation = 1.0f; p.satShadows = 1.0f; p.satHighs = 1.0f; p.vibrance = 0.0f; p.density = 0.0f; p.highlightDesat = 0.0f; p.mono = 0.0f;
+    p.neutralProtect = 0.25f;
     return p;
 }
 
@@ -421,9 +499,25 @@ __DEVICE__ float cp_cdl(float v, float slope, float offset, float power) {
     return cp_clamp01(x);
 }
 
-__DEVICE__ float3 cp_apply_look(float3 in, LookParams p) {
+__DEVICE__ float3 cp_apply_look_core(float3 in, LookParams p) {
     float3 c = cp_clamp3(in);
-    // 0. per-channel primaries + midtone gamma
+    // 0a. 3x3 dye crosstalk / gamut matrix in linear light
+    if (_fabs(p.m00 - 1.0f) > 1e-6f || _fabs(p.m01) > 1e-6f || _fabs(p.m02) > 1e-6f ||
+        _fabs(p.m10) > 1e-6f || _fabs(p.m11 - 1.0f) > 1e-6f || _fabs(p.m12) > 1e-6f ||
+        _fabs(p.m20) > 1e-6f || _fabs(p.m21) > 1e-6f || _fabs(p.m22 - 1.0f) > 1e-6f) {
+        float lr = cp_dec24(c.x), lg = cp_dec24(c.y), lb = cp_dec24(c.z);
+        float mr = p.m00 * lr + p.m01 * lg + p.m02 * lb;
+        float mg = p.m10 * lr + p.m11 * lg + p.m12 * lb;
+        float mb = p.m20 * lr + p.m21 * lg + p.m22 * lb;
+        float ly = _fmaxf(0.0f, 0.2126f * mr + 0.7152f * mg + 0.0722f * mb);
+        float minc = _fminf(mr, _fminf(mg, mb));
+        if (minc < 0.0f && ly > 1e-6f) {
+            float t = ly / (ly - minc);
+            mr = cp_lerp(ly, mr, t); mg = cp_lerp(ly, mg, t); mb = cp_lerp(ly, mb, t);
+        }
+        c = make_float3(cp_enc24(cp_clamp01(mr)), cp_enc24(cp_clamp01(mg)), cp_enc24(cp_clamp01(mb)));
+    }
+    // 0b. per-channel primaries + midtone gamma
     c = make_float3(cp_cdl(c.x, p.sl_r, p.of_r, p.pw_r), cp_cdl(c.y, p.sl_g, p.of_g, p.pw_g), cp_cdl(c.z, p.sl_b, p.of_b, p.pw_b));
     if (_fabs(p.gammaMid - 1.0f) > 1e-6f) {
         c = make_float3(cp_pow(c.x, p.gammaMid), cp_pow(c.y, p.gammaMid), cp_pow(c.z, p.gammaMid));
@@ -437,10 +531,11 @@ __DEVICE__ float3 cp_apply_look(float3 in, LookParams p) {
         c = make_float3(cp_scurve(c.x, p.contrast, p.pivot), cp_scurve(c.y, p.contrast, p.pivot), cp_scurve(c.z, p.contrast, p.pivot));
     }
     if (p.toe > 1e-6f) {
-        float wx = (1.0f - c.x); wx *= wx; wx *= wx;
-        float wy = (1.0f - c.y); wy *= wy; wy *= wy;
-        float wz = (1.0f - c.z); wz *= wz; wz *= wz;
-        c = make_float3(c.x * (1.0f - 0.5f * p.toe * wx), c.y * (1.0f - 0.5f * p.toe * wy), c.z * (1.0f - 0.5f * p.toe * wz));
+        float amt = cp_clamp01(p.toe) * 0.48f;
+        float wx = 1.0f - cp_smoothstep(0.0f, 0.38f, c.x);
+        float wy = 1.0f - cp_smoothstep(0.0f, 0.38f, c.y);
+        float wz = 1.0f - cp_smoothstep(0.0f, 0.38f, c.z);
+        c = cp_clamp3(make_float3(c.x * (1.0f - amt * wx), c.y * (1.0f - amt * wy), c.z * (1.0f - amt * wz)));
     }
     if (p.shoulder > 1e-6f) {
         const float ks = 0.72f;
@@ -453,26 +548,34 @@ __DEVICE__ float3 cp_apply_look(float3 in, LookParams p) {
         }
         c = make_float3(v[0], v[1], v[2]);
     }
-    // 2. hue windows + global hue rotation
+    // 2. hue windows (Hue vs Hue / Sat / Luma) + global hue rotation
     if (p.numWindows > 0 || _fabs(p.hueRotate) > 1e-6f) {
         float3 hsv = cp_rgb2hsv(c);
         if (hsv.y > 1e-4f) {
-            float chromaW = cp_smoothstep(0.0f, 0.15f, hsv.y);
+            float chromaW = cp_smoothstep(0.0f, 0.14f, hsv.y);
             float hueDelta = p.hueRotate * chromaW;
             float satMul = 1.0f;
+            float lumaMul = 1.0f;
             float wt;
-            if (p.numWindows > 0) { wt = cp_hue_window(hsv.x, p.wC0, p.wW0) * chromaW; hueDelta += p.wH0 * wt; satMul *= 1.0f + (p.wS0 - 1.0f) * wt; }
-            if (p.numWindows > 1) { wt = cp_hue_window(hsv.x, p.wC1, p.wW1) * chromaW; hueDelta += p.wH1 * wt; satMul *= 1.0f + (p.wS1 - 1.0f) * wt; }
-            if (p.numWindows > 2) { wt = cp_hue_window(hsv.x, p.wC2, p.wW2) * chromaW; hueDelta += p.wH2 * wt; satMul *= 1.0f + (p.wS2 - 1.0f) * wt; }
-            if (p.numWindows > 3) { wt = cp_hue_window(hsv.x, p.wC3, p.wW3) * chromaW; hueDelta += p.wH3 * wt; satMul *= 1.0f + (p.wS3 - 1.0f) * wt; }
+            if (p.numWindows > 0) { wt = cp_hue_window(hsv.x, p.wC0, p.wW0) * chromaW; hueDelta += p.wH0 * wt; satMul *= 1.0f + (p.wS0 - 1.0f) * wt; lumaMul *= 1.0f + (p.wL0 - 1.0f) * wt; }
+            if (p.numWindows > 1) { wt = cp_hue_window(hsv.x, p.wC1, p.wW1) * chromaW; hueDelta += p.wH1 * wt; satMul *= 1.0f + (p.wS1 - 1.0f) * wt; lumaMul *= 1.0f + (p.wL1 - 1.0f) * wt; }
+            if (p.numWindows > 2) { wt = cp_hue_window(hsv.x, p.wC2, p.wW2) * chromaW; hueDelta += p.wH2 * wt; satMul *= 1.0f + (p.wS2 - 1.0f) * wt; lumaMul *= 1.0f + (p.wL2 - 1.0f) * wt; }
+            if (p.numWindows > 3) { wt = cp_hue_window(hsv.x, p.wC3, p.wW3) * chromaW; hueDelta += p.wH3 * wt; satMul *= 1.0f + (p.wS3 - 1.0f) * wt; lumaMul *= 1.0f + (p.wL3 - 1.0f) * wt; }
+            if (p.numWindows > 4) { wt = cp_hue_window(hsv.x, p.wC4, p.wW4) * chromaW; hueDelta += p.wH4 * wt; satMul *= 1.0f + (p.wS4 - 1.0f) * wt; lumaMul *= 1.0f + (p.wL4 - 1.0f) * wt; }
+            if (p.numWindows > 5) { wt = cp_hue_window(hsv.x, p.wC5, p.wW5) * chromaW; hueDelta += p.wH5 * wt; satMul *= 1.0f + (p.wS5 - 1.0f) * wt; lumaMul *= 1.0f + (p.wL5 - 1.0f) * wt; }
             if (_fabs(hueDelta) > 1e-5f) c = cp_hsv2rgb(hsv.x + hueDelta, hsv.y, hsv.z);
-            if (_fabs(satMul - 1.0f) > 1e-5f) c = cp_clamp3(cp_scale_chroma(c, _fmaxf(0.0f, satMul)));
+            if (_fabs(lumaMul - 1.0f) > 1e-5f) {
+                float lm = cp_clamp(lumaMul, 0.35f, 1.65f);
+                c = make_float3(c.x * lm, c.y * lm, c.z * lm);
+            }
+            if (_fabs(satMul - 1.0f) > 1e-5f) c = cp_scale_chroma(c, _fmaxf(0.0f, satMul));
+            c = cp_clamp3(c);
         }
     }
     // 3. zone tints
     {
         float y = cp_clamp01(cp_luma(c));
-        float ws = (1.0f - y) * (1.0f - y) * (0.3f + 0.7f * cp_smoothstep(0.0f, 0.10f, y));
+        float ws = (1.0f - y) * (1.0f - y) * (0.25f + 0.75f * cp_smoothstep(0.0f, 0.10f, y));
         float wh = y * y * (1.0f - cp_smoothstep(0.84f, 1.0f, y));
         float wm = 4.0f * y * (1.0f - y);
         float tr = ws * p.sT_r + wm * p.mT_r + wh * p.hT_r;
@@ -509,141 +612,193 @@ __DEVICE__ float3 cp_apply_look(float3 in, LookParams p) {
     return cp_clamp3(c);
 }
 
+__DEVICE__ float3 cp_apply_look(float3 in, LookParams p) {
+    float3 o = cp_apply_look_core(in, p);
+    if (p.neutralProtect <= 1e-6f || p.mono > 0.5f) return o;
+    float3 hsv = cp_rgb2hsv(cp_clamp3(in));
+    float k = p.neutralProtect * (1.0f - cp_smoothstep(0.04f, 0.35f, hsv.y));
+    if (k <= 1e-4f) return o;
+    float y = cp_clamp01(cp_luma(in));
+    float3 g = cp_apply_look_core(make_float3(y, y, y), p);
+    float gy = cp_luma(g);
+    return cp_clamp3(make_float3(o.x - k * (g.x - gy), o.y - k * (g.y - gy), o.z - k * (g.z - gy)));
+}
+
 // @@LOOKS_BEGIN@@
 // Generated by chroma_lutgen --update-dctl from src/Looks.cpp. Do not edit by hand.
 __DEVICE__ LookParams cp_creative_look(int index) {
     LookParams p = cp_look_default();
     switch (index) {
     case 1: // Commercial 1 - Clean Daylight
-        p.gammaMid = 0.97f; p.contrast = 1.15f; p.toe = 0.06f; p.shoulder = 0.1f; p.numWindows = 3; p.wC0 = 25.0f; p.wW0 = 24.0f; p.wH0 = 2.0f; p.wS0 = 1.06f; p.wC1 = 110.0f; p.wW1 = 40.0f; p.wH1 = -4.0f; p.wS1 = 0.88f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 1.1f; p.saturation = 1.12f; p.vibrance = 0.2f; p.highlightDesat = 0.1f; break;
+        p.m00 = 0.96f; p.m01 = 0.03f; p.m02 = 0.01f; p.m10 = 0.02f; p.m11 = 0.94f; p.m12 = 0.04f; p.m20 = 0.01f; p.m21 = 0.07f; p.m22 = 0.92f; p.contrast = 1.18f; p.toe = 0.2f; p.shoulder = 0.25f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -3.0f; p.wS0 = 1.08f; p.wL0 = 1.03f; p.wC1 = 118.0f; p.wW1 = 40.0f; p.wH1 = 2.0f; p.wS1 = 0.92f; p.wL1 = 0.92f; p.wC2 = 218.0f; p.wW2 = 38.0f; p.wH2 = -2.0f; p.wS2 = 1.08f; p.wL2 = 0.92f; p.saturation = 1.15f; p.satShadows = 0.95f; p.satHighs = 0.92f; p.vibrance = 0.14f; p.density = 0.12f; p.highlightDesat = 0.18f; p.neutralProtect = 0.65f; break;
     case 2: // Commercial 2 - Soft Beauty
-        p.sl_r = 1.02f; p.sl_b = 0.98f; p.gammaMid = 0.92f; p.contrast = 0.95f; p.lift = 0.015f; p.shoulder = 0.4f; p.numWindows = 2; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = 2.0f; p.wS0 = 0.92f; p.wC1 = 110.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.85f; p.saturation = 0.95f; p.satShadows = 0.85f; p.satHighs = 0.9f; p.vibrance = 0.1f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.96f; p.m01 = 0.03f; p.m02 = 0.01f; p.m10 = 0.02f; p.m11 = 0.95f; p.m12 = 0.03f; p.m20 = 0.02f; p.m21 = 0.06f; p.m22 = 0.92f; p.gammaMid = 0.95f; p.contrast = 1.08f; p.lift = 0.008f; p.toe = 0.14f; p.shoulder = 0.42f; p.hT_r = 0.014f; p.hT_g = 0.004f; p.hT_b = -0.006f; p.numWindows = 2; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -4.0f; p.wS0 = 1.1f; p.wL0 = 1.05f; p.wC1 = 115.0f; p.wW1 = 40.0f; p.wH1 = -4.0f; p.wS1 = 0.84f; p.wL1 = 0.92f; p.saturation = 1.12f; p.satShadows = 0.88f; p.satHighs = 0.9f; p.vibrance = 0.12f; p.density = 0.06f; p.highlightDesat = 0.3f; p.neutralProtect = 0.5f; break;
     case 3: // Commercial 3 - Crisp Studio
-        p.of_r = -0.006f; p.of_b = 0.008f; p.contrast = 1.35f; p.toe = 0.2f; p.shoulder = 0.15f; p.numWindows = 2; p.wC0 = 25.0f; p.wW0 = 24.0f; p.wH0 = 2.0f; p.wS0 = 1.06f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.15f; p.saturation = 1.15f; p.satShadows = 1.05f; p.vibrance = 0.15f; p.density = 0.05f; p.highlightDesat = 0.1f; break;
+        p.m00 = 0.95f; p.m01 = 0.03f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.94f; p.m12 = 0.04f; p.m20 = 0.01f; p.m21 = 0.08f; p.m22 = 0.91f; p.gammaMid = 1.01f; p.contrast = 1.28f; p.toe = 0.3f; p.shoulder = 0.22f; p.sT_r = -0.006f; p.sT_g = 0.001f; p.sT_b = 0.008f; p.numWindows = 2; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -3.0f; p.wS0 = 1.08f; p.wL0 = 1.03f; p.wC1 = 218.0f; p.wW1 = 40.0f; p.wH1 = -3.0f; p.wS1 = 1.1f; p.wL1 = 0.9f; p.saturation = 1.18f; p.satShadows = 0.96f; p.satHighs = 0.94f; p.vibrance = 0.12f; p.density = 0.16f; p.highlightDesat = 0.15f; p.neutralProtect = 0.68f; break;
     case 4: // Commercial 4 - Warm Interview
-        p.sl_r = 1.06f; p.sl_g = 1.01f; p.sl_b = 0.94f; p.gammaMid = 0.98f; p.contrast = 1.1f; p.lift = 0.004f; p.toe = 0.05f; p.shoulder = 0.25f; p.mT_r = 0.016f; p.mT_g = 0.008f; p.mT_b = -0.012f; p.numWindows = 2; p.wC0 = 25.0f; p.wW0 = 26.0f; p.wH0 = 4.0f; p.wS0 = 1.1f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.9f; p.saturation = 1.06f; p.satHighs = 0.9f; p.vibrance = 0.15f; p.density = 0.04f; p.highlightDesat = 0.2f; break;
+        p.m00 = 0.95f; p.m01 = 0.04f; p.m02 = 0.01f; p.m10 = 0.02f; p.m11 = 0.94f; p.m12 = 0.04f; p.m20 = 0.01f; p.m21 = 0.07f; p.m22 = 0.92f; p.gammaMid = 0.99f; p.contrast = 1.16f; p.lift = 0.003f; p.toe = 0.22f; p.shoulder = 0.35f; p.sT_r = -0.008f; p.sT_g = 0.002f; p.sT_b = 0.01f; p.mT_r = 0.01f; p.mT_g = 0.003f; p.mT_b = -0.008f; p.hT_r = 0.016f; p.hT_g = 0.004f; p.hT_b = -0.01f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -4.0f; p.wS0 = 1.12f; p.wL0 = 1.03f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -3.0f; p.wS1 = 0.9f; p.wL1 = 0.9f; p.wC2 = 118.0f; p.wW2 = 40.0f; p.wH2 = -8.0f; p.wS2 = 0.85f; p.wL2 = 0.9f; p.saturation = 1.14f; p.satShadows = 0.92f; p.satHighs = 0.9f; p.vibrance = 0.12f; p.density = 0.14f; p.highlightDesat = 0.25f; p.neutralProtect = 0.32f; break;
     case 5: // Commercial 5 - Cool Tech
-        p.sl_r = 0.95f; p.sl_b = 1.06f; p.of_r = -0.01f; p.of_b = 0.015f; p.contrast = 1.22f; p.toe = 0.1f; p.shoulder = 0.15f; p.numWindows = 2; p.wC0 = 28.0f; p.wW0 = 26.0f; p.wH0 = -3.0f; p.wS0 = 0.92f; p.wC1 = 200.0f; p.wW1 = 45.0f; p.wH1 = 0.0f; p.wS1 = 1.15f; p.saturation = 0.92f; p.vibrance = 0.1f; p.highlightDesat = 0.15f; break;
+        p.m00 = 0.94f; p.m01 = 0.03f; p.m02 = 0.03f; p.m10 = 0.01f; p.m11 = 0.93f; p.m12 = 0.06f; p.m20 = 0.01f; p.m21 = 0.09f; p.m22 = 0.9f; p.gammaMid = 1.01f; p.contrast = 1.24f; p.toe = 0.26f; p.shoulder = 0.25f; p.sT_r = -0.01f; p.sT_g = 0.003f; p.sT_b = 0.014f; p.mT_r = -0.004f; p.mT_b = 0.006f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -3.0f; p.wS0 = 1.08f; p.wL0 = 1.03f; p.wC1 = 205.0f; p.wW1 = 45.0f; p.wH1 = -2.0f; p.wS1 = 1.16f; p.wL1 = 0.88f; p.wC2 = 118.0f; p.wW2 = 40.0f; p.wH2 = 8.0f; p.wS2 = 0.82f; p.wL2 = 0.88f; p.saturation = 1.08f; p.satShadows = 0.95f; p.satHighs = 0.95f; p.vibrance = 0.08f; p.density = 0.15f; p.highlightDesat = 0.2f; p.neutralProtect = 0.3f; break;
     case 6: // Commercial 6 - Punchy Social
-        p.gammaMid = 0.96f; p.contrast = 1.3f; p.gainWhite = 1.03f; p.toe = 0.1f; p.shoulder = 0.1f; p.numWindows = 3; p.wC0 = 25.0f; p.wW0 = 24.0f; p.wH0 = 3.0f; p.wS0 = 1.08f; p.wC1 = 110.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.05f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 1.18f; p.saturation = 1.35f; p.satShadows = 1.1f; p.vibrance = 0.3f; p.highlightDesat = 0.08f; break;
+        p.m00 = 0.95f; p.m01 = 0.03f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.93f; p.m12 = 0.05f; p.m20 = 0.01f; p.m21 = 0.08f; p.m22 = 0.91f; p.gammaMid = 0.98f; p.contrast = 1.26f; p.gainWhite = 1.01f; p.toe = 0.24f; p.shoulder = 0.2f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -3.0f; p.wS0 = 1.08f; p.wL0 = 1.02f; p.wC1 = 115.0f; p.wW1 = 40.0f; p.wH1 = 4.0f; p.wS1 = 1.04f; p.wL1 = 0.9f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = -4.0f; p.wS2 = 1.16f; p.wL2 = 0.88f; p.saturation = 1.26f; p.satShadows = 0.98f; p.satHighs = 0.95f; p.vibrance = 0.22f; p.density = 0.18f; p.highlightDesat = 0.12f; p.neutralProtect = 0.62f; break;
     case 7: // Commercial 7 - Matte Lifestyle
-        p.contrast = 1.05f; p.lift = 0.04f; p.shoulder = 0.5f; p.mT_r = 0.01f; p.mT_g = 0.006f; p.mT_b = -0.006f; p.numWindows = 1; p.wC0 = 110.0f; p.wW0 = 40.0f; p.wH0 = -6.0f; p.wS0 = 0.85f; p.satHighs = 0.8f; p.vibrance = 0.1f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.95f; p.m01 = 0.04f; p.m02 = 0.01f; p.m10 = 0.02f; p.m11 = 0.94f; p.m12 = 0.04f; p.m20 = 0.02f; p.m21 = 0.08f; p.m22 = 0.9f; p.contrast = 1.12f; p.lift = 0.026f; p.toe = 0.04f; p.shoulder = 0.48f; p.mT_r = 0.008f; p.mT_g = 0.002f; p.mT_b = -0.006f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -4.0f; p.wS0 = 1.08f; p.wL0 = 1.02f; p.wC1 = 115.0f; p.wW1 = 42.0f; p.wH1 = -10.0f; p.wS1 = 0.82f; p.wL1 = 0.9f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = -4.0f; p.wS2 = 0.85f; p.wL2 = 0.9f; p.saturation = 1.12f; p.satShadows = 0.88f; p.satHighs = 0.85f; p.vibrance = 0.08f; p.density = 0.14f; p.highlightDesat = 0.32f; p.neutralProtect = 0.3f; break;
     case 8: // Commercial 8 - Bright Airy
-        p.of_g = 0.002f; p.of_b = 0.006f; p.gammaMid = 0.85f; p.contrast = 0.95f; p.gainWhite = 1.05f; p.shoulder = 0.3f; p.numWindows = 2; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = 1.0f; p.wS0 = 0.96f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.06f; p.saturation = 1.05f; p.satShadows = 0.8f; p.vibrance = 0.2f; p.highlightDesat = 0.35f; break;
+        p.m00 = 0.96f; p.m01 = 0.03f; p.m02 = 0.01f; p.m10 = 0.02f; p.m11 = 0.94f; p.m12 = 0.04f; p.m20 = 0.02f; p.m21 = 0.07f; p.m22 = 0.91f; p.gammaMid = 0.93f; p.contrast = 1.08f; p.lift = 0.004f; p.gainWhite = 1.02f; p.toe = 0.08f; p.shoulder = 0.35f; p.hT_r = 0.006f; p.hT_g = 0.002f; p.hT_b = -0.004f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -3.0f; p.wS0 = 1.06f; p.wL0 = 1.04f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -3.0f; p.wS1 = 1.05f; p.wL1 = 0.95f; p.wC2 = 115.0f; p.wW2 = 40.0f; p.wH2 = 2.0f; p.wS2 = 0.9f; p.wL2 = 0.96f; p.saturation = 1.12f; p.satShadows = 0.85f; p.satHighs = 0.92f; p.vibrance = 0.16f; p.density = 0.06f; p.highlightDesat = 0.3f; p.neutralProtect = 0.55f; break;
     case 9: // Commercial 9 - Rich Product
-        p.gammaMid = 1.04f; p.contrast = 1.22f; p.toe = 0.12f; p.shoulder = 0.2f; p.numWindows = 3; p.wC0 = 10.0f; p.wW0 = 25.0f; p.wH0 = 0.0f; p.wS0 = 1.15f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.12f; p.wC2 = 60.0f; p.wW2 = 25.0f; p.wH2 = 0.0f; p.wS2 = 1.08f; p.saturation = 1.25f; p.satShadows = 1.15f; p.vibrance = 0.15f; p.density = 0.2f; p.highlightDesat = 0.12f; break;
+        p.m00 = 0.93f; p.m01 = 0.05f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.92f; p.m12 = 0.06f; p.m20 = 0.01f; p.m21 = 0.1f; p.m22 = 0.89f; p.gammaMid = 1.02f; p.contrast = 1.26f; p.toe = 0.3f; p.shoulder = 0.28f; p.numWindows = 4; p.wC0 = 4.0f; p.wW0 = 24.0f; p.wH0 = 2.0f; p.wS0 = 1.14f; p.wL0 = 0.9f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -4.0f; p.wS1 = 1.12f; p.wL1 = 0.86f; p.wC2 = 58.0f; p.wW2 = 25.0f; p.wH2 = -8.0f; p.wS2 = 1.0f; p.wL2 = 0.92f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -3.0f; p.wS3 = 1.06f; p.wL3 = 1.02f; p.saturation = 1.24f; p.satShadows = 1.02f; p.satHighs = 0.95f; p.vibrance = 0.12f; p.density = 0.26f; p.highlightDesat = 0.16f; p.neutralProtect = 0.55f; break;
     case 10: // Commercial 10 - Magazine Glow
-        p.sl_r = 1.03f; p.sl_g = 0.99f; p.sl_b = 1.01f; p.gammaMid = 0.95f; p.contrast = 1.12f; p.lift = 0.006f; p.toe = 0.04f; p.shoulder = 0.4f; p.mT_r = 0.01f; p.mT_b = 0.008f; p.numWindows = 2; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -2.0f; p.wS0 = 1.1f; p.wC1 = 110.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.8f; p.saturation = 1.06f; p.satHighs = 0.9f; p.vibrance = 0.15f; p.highlightDesat = 0.4f; break;
+        p.m00 = 0.94f; p.m01 = 0.04f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.93f; p.m12 = 0.05f; p.m20 = 0.02f; p.m21 = 0.09f; p.m22 = 0.89f; p.gammaMid = 0.98f; p.contrast = 1.19f; p.lift = 0.004f; p.toe = 0.24f; p.shoulder = 0.42f; p.sT_r = -0.006f; p.sT_b = 0.008f; p.mT_r = 0.01f; p.mT_g = 0.002f; p.mT_b = -0.004f; p.hT_r = 0.012f; p.hT_g = 0.003f; p.hT_b = -0.006f; p.numWindows = 2; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -5.0f; p.wS0 = 1.12f; p.wL0 = 1.04f; p.wC1 = 115.0f; p.wW1 = 40.0f; p.wH1 = -4.0f; p.wS1 = 0.8f; p.wL1 = 0.88f; p.saturation = 1.16f; p.satShadows = 0.94f; p.satHighs = 0.9f; p.vibrance = 0.12f; p.density = 0.14f; p.highlightDesat = 0.32f; p.neutralProtect = 0.28f; break;
     case 11: // Commercial 11 - Night Neon
-        p.of_r = -0.012f; p.of_g = -0.008f; p.of_b = 0.03f; p.gammaMid = 1.08f; p.contrast = 1.28f; p.toe = 0.25f; p.shoulder = 0.15f; p.numWindows = 3; p.wC0 = 190.0f; p.wW0 = 40.0f; p.wH0 = 0.0f; p.wS0 = 1.3f; p.wC1 = 300.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.3f; p.wC2 = 25.0f; p.wW2 = 24.0f; p.wH2 = 0.0f; p.wS2 = 0.95f; p.saturation = 1.2f; p.satHighs = 1.2f; p.vibrance = 0.2f; p.highlightDesat = 0.05f; break;
+        p.m00 = 0.92f; p.m01 = 0.04f; p.m02 = 0.04f; p.m10 = 0.01f; p.m11 = 0.91f; p.m12 = 0.08f; p.m20 = 0.02f; p.m21 = 0.11f; p.m22 = 0.87f; p.of_r = -0.006f; p.of_g = -0.002f; p.of_b = 0.012f; p.gammaMid = 1.04f; p.contrast = 1.3f; p.toe = 0.34f; p.shoulder = 0.24f; p.sT_r = -0.014f; p.sT_g = 0.002f; p.sT_b = 0.022f; p.numWindows = 3; p.wC0 = 190.0f; p.wW0 = 40.0f; p.wH0 = 0.0f; p.wS0 = 1.24f; p.wL0 = 0.9f; p.wC1 = 305.0f; p.wW1 = 40.0f; p.wH1 = -4.0f; p.wS1 = 1.22f; p.wL1 = 0.9f; p.wC2 = 22.0f; p.wW2 = 24.0f; p.wH2 = -3.0f; p.wS2 = 1.04f; p.wL2 = 1.02f; p.saturation = 1.24f; p.satShadows = 0.95f; p.satHighs = 1.08f; p.vibrance = 0.14f; p.density = 0.2f; p.highlightDesat = 0.1f; p.neutralProtect = 0.18f; break;
     case 12: // Commercial 12 - Pastel Pop
-        p.pw_r = 0.97f; p.pw_g = 0.97f; p.gammaMid = 0.9f; p.contrast = 1.02f; p.lift = 0.03f; p.gainWhite = 1.02f; p.shoulder = 0.35f; p.numWindows = 2; p.wC0 = 25.0f; p.wW0 = 24.0f; p.wH0 = 0.0f; p.wS0 = 1.0f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.1f; p.saturation = 1.15f; p.satShadows = 0.7f; p.satHighs = 1.1f; p.vibrance = 0.35f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.95f; p.m01 = 0.04f; p.m02 = 0.01f; p.m10 = 0.02f; p.m11 = 0.94f; p.m12 = 0.04f; p.m20 = 0.02f; p.m21 = 0.08f; p.m22 = 0.9f; p.gammaMid = 0.94f; p.contrast = 1.08f; p.lift = 0.02f; p.gainWhite = 1.01f; p.toe = 0.06f; p.shoulder = 0.38f; p.mT_r = 0.006f; p.mT_g = 0.002f; p.mT_b = 0.004f; p.numWindows = 2; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -3.0f; p.wS0 = 1.08f; p.wL0 = 1.04f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -4.0f; p.wS1 = 1.1f; p.wL1 = 0.94f; p.saturation = 1.18f; p.satShadows = 0.78f; p.satHighs = 0.98f; p.vibrance = 0.22f; p.density = 0.08f; p.highlightDesat = 0.26f; p.neutralProtect = 0.35f; break;
     case 13: // Ethereal Green 1 - Emerald Forest
-        p.sl_r = 0.96f; p.sl_g = 1.03f; p.sl_b = 0.98f; p.contrast = 1.1f; p.lift = 0.01f; p.toe = 0.08f; p.shoulder = 0.3f; p.sT_r = -0.02f; p.sT_g = 0.01f; p.sT_b = 0.012f; p.hT_r = 0.02f; p.hT_g = 0.016f; p.hT_b = -0.008f; p.numWindows = 3; p.wC0 = 108.0f; p.wW0 = 46.0f; p.wH0 = 30.0f; p.wS0 = 0.95f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = 20.0f; p.wS1 = 0.8f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = -8.0f; p.wS2 = 0.85f; p.satHighs = 0.9f; p.vibrance = 0.1f; p.density = 0.05f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.92f; p.m01 = 0.06f; p.m02 = 0.02f; p.m10 = 0.01f; p.m11 = 0.9f; p.m12 = 0.09f; p.m20 = 0.02f; p.m21 = 0.15f; p.m22 = 0.83f; p.gammaMid = 1.01f; p.contrast = 1.2f; p.lift = 0.004f; p.toe = 0.28f; p.shoulder = 0.36f; p.sT_r = -0.016f; p.sT_g = 0.012f; p.sT_b = 0.01f; p.mT_r = -0.004f; p.mT_g = 0.004f; p.hT_r = 0.014f; p.hT_g = 0.005f; p.hT_b = -0.01f; p.numWindows = 4; p.wC0 = 114.0f; p.wW0 = 46.0f; p.wH0 = 22.0f; p.wS0 = 1.04f; p.wL0 = 0.82f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = 18.0f; p.wS1 = 0.85f; p.wL1 = 0.88f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = -6.0f; p.wS2 = 0.92f; p.wL2 = 0.88f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.1f; p.wL3 = 1.04f; p.saturation = 1.16f; p.satShadows = 0.94f; p.satHighs = 0.88f; p.vibrance = 0.08f; p.density = 0.24f; p.highlightDesat = 0.3f; p.neutralProtect = 0.18f; break;
     case 14: // Ethereal Green 2 - Jade Mist
-        p.of_g = 0.006f; p.of_b = 0.008f; p.gammaMid = 0.9f; p.contrast = 0.95f; p.lift = 0.04f; p.shoulder = 0.45f; p.sT_r = -0.012f; p.sT_g = 0.012f; p.sT_b = 0.014f; p.hT_r = 0.016f; p.hT_g = 0.02f; p.numWindows = 2; p.wC0 = 108.0f; p.wW0 = 46.0f; p.wH0 = 22.0f; p.wS0 = 0.8f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = 16.0f; p.wS1 = 0.7f; p.saturation = 0.85f; p.satShadows = 0.7f; p.vibrance = 0.05f; p.highlightDesat = 0.4f; break;
+        p.m00 = 0.93f; p.m01 = 0.05f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.9f; p.m12 = 0.08f; p.m20 = 0.03f; p.m21 = 0.14f; p.m22 = 0.83f; p.gammaMid = 0.96f; p.contrast = 1.08f; p.lift = 0.024f; p.toe = 0.08f; p.shoulder = 0.48f; p.sT_r = -0.012f; p.sT_g = 0.012f; p.sT_b = 0.012f; p.hT_r = 0.01f; p.hT_g = 0.006f; p.hT_b = -0.004f; p.numWindows = 3; p.wC0 = 112.0f; p.wW0 = 46.0f; p.wH0 = 18.0f; p.wS0 = 0.9f; p.wL0 = 0.86f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = 14.0f; p.wS1 = 0.78f; p.wL1 = 0.9f; p.wC2 = 22.0f; p.wW2 = 24.0f; p.wH2 = -3.0f; p.wS2 = 1.06f; p.wL2 = 1.04f; p.saturation = 1.04f; p.satShadows = 0.78f; p.satHighs = 0.9f; p.vibrance = 0.04f; p.density = 0.14f; p.highlightDesat = 0.38f; p.neutralProtect = 0.18f; break;
     case 15: // Ethereal Green 3 - Mossy Film
-        p.sl_r = 1.02f; p.sl_b = 0.94f; p.of_r = -0.004f; p.of_g = 0.006f; p.gammaMid = 1.05f; p.contrast = 1.18f; p.lift = 0.008f; p.toe = 0.15f; p.shoulder = 0.3f; p.hT_r = 0.026f; p.hT_g = 0.018f; p.hT_b = -0.012f; p.numWindows = 3; p.wC0 = 108.0f; p.wW0 = 46.0f; p.wH0 = -12.0f; p.wS0 = 0.85f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = 10.0f; p.wS1 = 0.8f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.75f; p.saturation = 0.98f; p.satHighs = 0.85f; p.density = 0.2f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.93f; p.m01 = 0.05f; p.m02 = 0.02f; p.m10 = 0.04f; p.m11 = 0.89f; p.m12 = 0.07f; p.m20 = 0.02f; p.m21 = 0.13f; p.m22 = 0.85f; p.gammaMid = 1.03f; p.contrast = 1.24f; p.lift = 0.003f; p.toe = 0.32f; p.shoulder = 0.36f; p.sT_r = -0.01f; p.sT_g = 0.01f; p.sT_b = 0.004f; p.hT_r = 0.016f; p.hT_g = 0.005f; p.hT_b = -0.012f; p.numWindows = 4; p.wC0 = 112.0f; p.wW0 = 46.0f; p.wH0 = -14.0f; p.wS0 = 0.92f; p.wL0 = 0.82f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = 8.0f; p.wS1 = 0.84f; p.wL1 = 0.88f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.82f; p.wL2 = 0.88f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.1f; p.wL3 = 1.03f; p.saturation = 1.14f; p.satShadows = 0.94f; p.satHighs = 0.86f; p.vibrance = 0.04f; p.density = 0.28f; p.highlightDesat = 0.3f; p.neutralProtect = 0.18f; break;
     case 16: // Ethereal Green 4 - Spring Fresh
-        p.sl_g = 1.02f; p.sl_b = 0.98f; p.gammaMid = 0.93f; p.contrast = 1.12f; p.lift = 0.004f; p.gainWhite = 1.02f; p.toe = 0.04f; p.shoulder = 0.25f; p.hT_r = 0.024f; p.hT_g = 0.018f; p.hT_b = -0.006f; p.numWindows = 3; p.wC0 = 108.0f; p.wW0 = 46.0f; p.wH0 = 12.0f; p.wS0 = 1.18f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = 8.0f; p.wS1 = 1.05f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 1.05f; p.saturation = 1.18f; p.vibrance = 0.25f; p.highlightDesat = 0.2f; break;
+        p.m00 = 0.95f; p.m01 = 0.03f; p.m02 = 0.02f; p.m10 = 0.01f; p.m11 = 0.93f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.1f; p.m22 = 0.88f; p.gammaMid = 0.97f; p.contrast = 1.18f; p.lift = 0.002f; p.gainWhite = 1.01f; p.toe = 0.18f; p.shoulder = 0.3f; p.hT_r = 0.01f; p.hT_g = 0.004f; p.hT_b = -0.006f; p.numWindows = 4; p.wC0 = 114.0f; p.wW0 = 46.0f; p.wH0 = 10.0f; p.wS0 = 1.12f; p.wL0 = 0.88f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = 6.0f; p.wS1 = 1.02f; p.wL1 = 0.94f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = -4.0f; p.wS2 = 1.08f; p.wL2 = 0.9f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.08f; p.wL3 = 1.03f; p.saturation = 1.24f; p.satShadows = 0.95f; p.satHighs = 0.95f; p.vibrance = 0.18f; p.density = 0.14f; p.highlightDesat = 0.2f; p.neutralProtect = 0.35f; break;
     case 17: // Ethereal Green 5 - Teal Jungle
-        p.of_r = -0.02f; p.of_b = 0.02f; p.contrast = 1.22f; p.toe = 0.22f; p.shoulder = 0.3f; p.hT_r = 0.024f; p.hT_g = 0.014f; p.hT_b = -0.01f; p.numWindows = 3; p.wC0 = 108.0f; p.wW0 = 46.0f; p.wH0 = 40.0f; p.wS0 = 1.0f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = 24.0f; p.wS1 = 0.75f; p.wC2 = 25.0f; p.wW2 = 24.0f; p.wH2 = 0.0f; p.wS2 = 1.0f; p.saturation = 1.02f; p.satHighs = 0.85f; p.vibrance = 0.1f; p.density = 0.12f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.91f; p.m01 = 0.05f; p.m02 = 0.04f; p.m11 = 0.89f; p.m12 = 0.11f; p.m20 = 0.02f; p.m21 = 0.17f; p.m22 = 0.81f; p.gammaMid = 1.02f; p.contrast = 1.26f; p.toe = 0.36f; p.shoulder = 0.36f; p.sT_r = -0.022f; p.sT_g = 0.01f; p.sT_b = 0.016f; p.hT_r = 0.016f; p.hT_g = 0.004f; p.hT_b = -0.012f; p.numWindows = 4; p.wC0 = 112.0f; p.wW0 = 46.0f; p.wH0 = 30.0f; p.wS0 = 1.06f; p.wL0 = 0.8f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = 20.0f; p.wS1 = 0.82f; p.wL1 = 0.86f; p.wC2 = 200.0f; p.wW2 = 42.0f; p.wH2 = -4.0f; p.wS2 = 1.05f; p.wL2 = 0.86f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.1f; p.wL3 = 1.03f; p.saturation = 1.16f; p.satShadows = 0.96f; p.satHighs = 0.86f; p.vibrance = 0.08f; p.density = 0.26f; p.highlightDesat = 0.3f; p.neutralProtect = 0.14f; break;
     case 18: // Cinema Warm 1 - Golden Hour
-        p.sl_r = 1.05f; p.sl_g = 1.01f; p.sl_b = 0.94f; p.contrast = 1.14f; p.toe = 0.08f; p.shoulder = 0.3f; p.mT_r = 0.02f; p.mT_g = 0.01f; p.mT_b = -0.016f; p.hT_r = 0.03f; p.hT_g = 0.016f; p.hT_b = -0.022f; p.numWindows = 2; p.wC0 = 25.0f; p.wW0 = 24.0f; p.wH0 = 4.0f; p.wS0 = 1.08f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.85f; p.saturation = 1.08f; p.vibrance = 0.1f; p.density = 0.08f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.94f; p.m01 = 0.05f; p.m02 = 0.01f; p.m10 = 0.03f; p.m11 = 0.92f; p.m12 = 0.05f; p.m20 = 0.01f; p.m21 = 0.1f; p.m22 = 0.89f; p.contrast = 1.2f; p.toe = 0.26f; p.shoulder = 0.38f; p.sT_r = -0.01f; p.sT_g = 0.002f; p.sT_b = 0.012f; p.mT_r = 0.014f; p.mT_g = 0.003f; p.mT_b = -0.01f; p.hT_r = 0.026f; p.hT_g = 0.006f; p.hT_b = -0.018f; p.numWindows = 4; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -4.0f; p.wS0 = 1.1f; p.wL0 = 1.03f; p.wC1 = 56.0f; p.wW1 = 26.0f; p.wH1 = -12.0f; p.wS1 = 0.96f; p.wL1 = 0.94f; p.wC2 = 118.0f; p.wW2 = 42.0f; p.wH2 = -14.0f; p.wS2 = 0.84f; p.wL2 = 0.86f; p.wC3 = 218.0f; p.wW3 = 40.0f; p.wH3 = -4.0f; p.wS3 = 0.88f; p.wL3 = 0.88f; p.saturation = 1.18f; p.satShadows = 0.94f; p.satHighs = 0.92f; p.vibrance = 0.08f; p.density = 0.2f; p.highlightDesat = 0.24f; p.neutralProtect = 0.18f; break;
     case 19: // Cinema Warm 2 - Amber Film
-        p.pw_r = 0.96f; p.pw_b = 1.04f; p.gammaMid = 1.04f; p.contrast = 1.26f; p.toe = 0.22f; p.shoulder = 0.3f; p.mT_r = 0.016f; p.mT_g = 0.006f; p.mT_b = -0.014f; p.numWindows = 2; p.wC0 = 10.0f; p.wW0 = 25.0f; p.wH0 = 4.0f; p.wS0 = 1.12f; p.wC1 = 110.0f; p.wW1 = 40.0f; p.wH1 = -12.0f; p.wS1 = 0.85f; p.saturation = 1.05f; p.satHighs = 0.85f; p.density = 0.25f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.92f; p.m01 = 0.06f; p.m02 = 0.02f; p.m10 = 0.04f; p.m11 = 0.91f; p.m12 = 0.05f; p.m20 = 0.02f; p.m21 = 0.11f; p.m22 = 0.87f; p.sl_r = 1.02f; p.sl_b = 0.96f; p.gammaMid = 1.02f; p.contrast = 1.28f; p.toe = 0.34f; p.shoulder = 0.38f; p.sT_r = -0.006f; p.sT_b = 0.008f; p.mT_r = 0.014f; p.mT_g = 0.002f; p.mT_b = -0.012f; p.hT_r = 0.022f; p.hT_g = 0.004f; p.hT_b = -0.016f; p.numWindows = 3; p.wC0 = 8.0f; p.wW0 = 25.0f; p.wH0 = 4.0f; p.wS0 = 1.1f; p.wL0 = 0.9f; p.wC1 = 115.0f; p.wW1 = 42.0f; p.wH1 = -16.0f; p.wS1 = 0.84f; p.wL1 = 0.84f; p.wC2 = 22.0f; p.wW2 = 24.0f; p.wH2 = -4.0f; p.wS2 = 1.08f; p.wL2 = 1.02f; p.saturation = 1.16f; p.satShadows = 0.94f; p.satHighs = 0.88f; p.vibrance = 0.04f; p.density = 0.28f; p.highlightDesat = 0.28f; p.neutralProtect = 0.16f; break;
     case 20: // Cinema Warm 3 - Sunset Teal
-        p.sl_r = 1.07f; p.sl_g = 1.01f; p.sl_b = 0.92f; p.of_r = -0.03f; p.of_b = 0.036f; p.contrast = 1.2f; p.toe = 0.12f; p.shoulder = 0.25f; p.hT_r = 0.03f; p.hT_g = 0.014f; p.hT_b = -0.026f; p.numWindows = 2; p.wC0 = 25.0f; p.wW0 = 24.0f; p.wH0 = 4.0f; p.wS0 = 1.1f; p.wC1 = 200.0f; p.wW1 = 45.0f; p.wH1 = 0.0f; p.wS1 = 1.1f; p.saturation = 1.1f; p.vibrance = 0.1f; p.density = 0.1f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.91f; p.m01 = 0.07f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.91f; p.m12 = 0.07f; p.m20 = 0.01f; p.m21 = 0.15f; p.m22 = 0.84f; p.gammaMid = 1.01f; p.contrast = 1.26f; p.toe = 0.32f; p.shoulder = 0.36f; p.sT_r = -0.024f; p.sT_g = 0.008f; p.sT_b = 0.024f; p.mT_r = 0.008f; p.mT_b = -0.008f; p.hT_r = 0.028f; p.hT_g = 0.006f; p.hT_b = -0.02f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -4.0f; p.wS0 = 1.12f; p.wL0 = 1.03f; p.wC1 = 200.0f; p.wW1 = 44.0f; p.wH1 = -4.0f; p.wS1 = 1.15f; p.wL1 = 0.84f; p.wC2 = 118.0f; p.wW2 = 40.0f; p.wH2 = -14.0f; p.wS2 = 0.8f; p.wL2 = 0.84f; p.saturation = 1.2f; p.satShadows = 0.96f; p.satHighs = 0.94f; p.vibrance = 0.08f; p.density = 0.22f; p.highlightDesat = 0.24f; p.neutralProtect = 0.12f; break;
     case 21: // Cinema Warm 4 - Desert Dust
-        p.sl_r = 1.04f; p.sl_g = 1.02f; p.sl_b = 0.96f; p.gammaMid = 0.95f; p.contrast = 1.08f; p.lift = 0.025f; p.shoulder = 0.35f; p.mT_r = 0.02f; p.mT_g = 0.012f; p.mT_b = -0.014f; p.numWindows = 2; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = 0.0f; p.wS0 = 0.65f; p.wC1 = 110.0f; p.wW1 = 40.0f; p.wH1 = -15.0f; p.wS1 = 0.7f; p.saturation = 0.8f; p.satShadows = 0.6f; p.density = 0.1f; p.highlightDesat = 0.35f; break;
+        p.m00 = 0.93f; p.m01 = 0.06f; p.m02 = 0.01f; p.m10 = 0.04f; p.m11 = 0.91f; p.m12 = 0.05f; p.m20 = 0.03f; p.m21 = 0.12f; p.m22 = 0.85f; p.gammaMid = 0.99f; p.contrast = 1.14f; p.lift = 0.016f; p.toe = 0.12f; p.shoulder = 0.42f; p.mT_r = 0.014f; p.mT_g = 0.004f; p.mT_b = -0.01f; p.hT_r = 0.018f; p.hT_g = 0.005f; p.hT_b = -0.014f; p.numWindows = 3; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = -4.0f; p.wS0 = 0.68f; p.wL0 = 0.88f; p.wC1 = 115.0f; p.wW1 = 42.0f; p.wH1 = -22.0f; p.wS1 = 0.72f; p.wL1 = 0.86f; p.wC2 = 22.0f; p.wW2 = 24.0f; p.wH2 = -3.0f; p.wS2 = 1.08f; p.wL2 = 1.02f; p.saturation = 1.02f; p.satShadows = 0.72f; p.satHighs = 0.9f; p.density = 0.2f; p.highlightDesat = 0.34f; p.neutralProtect = 0.18f; break;
     case 22: // Cinema Warm 5 - Honey Skin
-        p.sl_r = 1.03f; p.sl_b = 0.97f; p.gammaMid = 0.96f; p.contrast = 1.1f; p.lift = 0.004f; p.toe = 0.05f; p.shoulder = 0.3f; p.hT_r = 0.02f; p.hT_g = 0.012f; p.hT_b = -0.01f; p.numWindows = 3; p.wC0 = 24.0f; p.wW0 = 24.0f; p.wH0 = 6.0f; p.wS0 = 1.16f; p.wC1 = 110.0f; p.wW1 = 40.0f; p.wH1 = -6.0f; p.wS1 = 0.85f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.9f; p.saturation = 1.04f; p.satHighs = 0.95f; p.vibrance = 0.1f; p.density = 0.02f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.95f; p.m01 = 0.04f; p.m02 = 0.01f; p.m10 = 0.02f; p.m11 = 0.94f; p.m12 = 0.04f; p.m20 = 0.01f; p.m21 = 0.08f; p.m22 = 0.91f; p.gammaMid = 0.98f; p.contrast = 1.18f; p.lift = 0.003f; p.toe = 0.2f; p.shoulder = 0.36f; p.hT_r = 0.016f; p.hT_g = 0.004f; p.hT_b = -0.01f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -5.0f; p.wS0 = 1.16f; p.wL0 = 1.04f; p.wC1 = 115.0f; p.wW1 = 40.0f; p.wH1 = -10.0f; p.wS1 = 0.84f; p.wL1 = 0.88f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = -3.0f; p.wS2 = 0.9f; p.wL2 = 0.9f; p.saturation = 1.16f; p.satShadows = 0.94f; p.satHighs = 0.92f; p.vibrance = 0.08f; p.density = 0.14f; p.highlightDesat = 0.24f; p.neutralProtect = 0.24f; break;
     case 23: // Cinema Warm 6 - Vintage 70s
-        p.sl_r = 1.06f; p.sl_g = 1.04f; p.sl_b = 0.92f; p.pw_b = 1.05f; p.contrast = 0.98f; p.lift = 0.05f; p.gainWhite = 0.96f; p.shoulder = 0.45f; p.mT_r = 0.016f; p.mT_g = 0.014f; p.mT_b = -0.018f; p.numWindows = 2; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = 10.0f; p.wS0 = 0.7f; p.wC1 = 110.0f; p.wW1 = 40.0f; p.wH1 = -10.0f; p.wS1 = 0.85f; p.saturation = 0.88f; p.satHighs = 0.8f; p.density = 0.1f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.92f; p.m01 = 0.07f; p.m02 = 0.01f; p.m10 = 0.05f; p.m11 = 0.9f; p.m12 = 0.05f; p.m20 = 0.04f; p.m21 = 0.14f; p.m22 = 0.82f; p.contrast = 1.12f; p.lift = 0.028f; p.gainWhite = 0.97f; p.toe = 0.06f; p.shoulder = 0.48f; p.sT_r = -0.004f; p.sT_g = 0.006f; p.sT_b = -0.006f; p.mT_r = 0.012f; p.mT_g = 0.006f; p.mT_b = -0.014f; p.hT_r = 0.02f; p.hT_g = 0.008f; p.hT_b = -0.018f; p.numWindows = 3; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = 8.0f; p.wS0 = 0.72f; p.wL0 = 0.9f; p.wC1 = 115.0f; p.wW1 = 42.0f; p.wH1 = -16.0f; p.wS1 = 0.82f; p.wL1 = 0.88f; p.wC2 = 22.0f; p.wW2 = 24.0f; p.wH2 = -4.0f; p.wS2 = 1.05f; p.wL2 = 1.02f; p.saturation = 1.04f; p.satShadows = 0.9f; p.satHighs = 0.82f; p.density = 0.2f; p.highlightDesat = 0.32f; p.neutralProtect = 0.14f; break;
     case 24: // Cinema Warm 7 - Mediterranean
-        p.sl_r = 1.03f; p.sl_b = 0.98f; p.gammaMid = 0.95f; p.contrast = 1.16f; p.gainWhite = 1.02f; p.toe = 0.06f; p.shoulder = 0.2f; p.hT_r = 0.022f; p.hT_g = 0.014f; p.hT_b = -0.014f; p.numWindows = 3; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = -5.0f; p.wS0 = 1.25f; p.wC1 = 25.0f; p.wW1 = 24.0f; p.wH1 = 3.0f; p.wS1 = 1.08f; p.wC2 = 60.0f; p.wW2 = 25.0f; p.wH2 = 0.0f; p.wS2 = 1.06f; p.saturation = 1.12f; p.vibrance = 0.15f; p.density = 0.04f; p.highlightDesat = 0.2f; break;
+        p.m00 = 0.94f; p.m01 = 0.04f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.92f; p.m12 = 0.06f; p.m20 = 0.01f; p.m21 = 0.1f; p.m22 = 0.89f; p.gammaMid = 0.98f; p.contrast = 1.22f; p.gainWhite = 1.01f; p.toe = 0.24f; p.shoulder = 0.28f; p.hT_r = 0.014f; p.hT_g = 0.004f; p.hT_b = -0.008f; p.numWindows = 4; p.wC0 = 212.0f; p.wW0 = 42.0f; p.wH0 = -6.0f; p.wS0 = 1.22f; p.wL0 = 0.86f; p.wC1 = 22.0f; p.wW1 = 24.0f; p.wH1 = -4.0f; p.wS1 = 1.1f; p.wL1 = 1.03f; p.wC2 = 58.0f; p.wW2 = 25.0f; p.wH2 = -8.0f; p.wS2 = 1.0f; p.wL2 = 0.92f; p.wC3 = 118.0f; p.wW3 = 40.0f; p.wH3 = -6.0f; p.wS3 = 0.9f; p.wL3 = 0.88f; p.saturation = 1.24f; p.satShadows = 0.95f; p.satHighs = 0.96f; p.vibrance = 0.12f; p.density = 0.18f; p.highlightDesat = 0.2f; p.neutralProtect = 0.26f; break;
     case 25: // Cinema Warm 8 - Caramel Matte
-        p.sl_r = 1.03f; p.sl_b = 0.96f; p.of_r = 0.02f; p.of_g = 0.01f; p.of_b = -0.008f; p.contrast = 1.06f; p.lift = 0.04f; p.shoulder = 0.4f; p.mT_r = 0.012f; p.mT_g = 0.006f; p.mT_b = -0.01f; p.numWindows = 1; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = 0.0f; p.wS0 = 0.8f; p.saturation = 0.95f; p.satShadows = 0.8f; p.vibrance = 0.05f; p.density = 0.08f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.93f; p.m01 = 0.05f; p.m02 = 0.02f; p.m10 = 0.04f; p.m11 = 0.91f; p.m12 = 0.05f; p.m20 = 0.03f; p.m21 = 0.11f; p.m22 = 0.86f; p.contrast = 1.14f; p.lift = 0.024f; p.toe = 0.04f; p.shoulder = 0.44f; p.sT_r = 0.008f; p.sT_g = 0.002f; p.sT_b = -0.008f; p.mT_r = 0.012f; p.mT_g = 0.003f; p.mT_b = -0.01f; p.hT_r = 0.016f; p.hT_g = 0.004f; p.hT_b = -0.01f; p.numWindows = 3; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = -2.0f; p.wS0 = 0.82f; p.wL0 = 0.88f; p.wC1 = 115.0f; p.wW1 = 40.0f; p.wH1 = -14.0f; p.wS1 = 0.84f; p.wL1 = 0.88f; p.wC2 = 22.0f; p.wW2 = 24.0f; p.wH2 = -4.0f; p.wS2 = 1.1f; p.wL2 = 1.02f; p.saturation = 1.18f; p.satShadows = 0.86f; p.satHighs = 0.92f; p.vibrance = 0.1f; p.density = 0.16f; p.highlightDesat = 0.26f; p.neutralProtect = 0.16f; break;
     case 26: // Cinema Warm 9 - Tungsten Night
-        p.sl_r = 1.07f; p.sl_g = 1.01f; p.sl_b = 0.9f; p.of_r = -0.004f; p.of_g = -0.004f; p.of_b = 0.012f; p.gammaMid = 1.1f; p.contrast = 1.26f; p.toe = 0.25f; p.shoulder = 0.2f; p.mT_r = 0.016f; p.mT_g = 0.004f; p.mT_b = -0.016f; p.numWindows = 2; p.wC0 = 30.0f; p.wW0 = 28.0f; p.wH0 = 0.0f; p.wS0 = 1.1f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.85f; p.satShadows = 0.8f; p.density = 0.12f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.92f; p.m01 = 0.05f; p.m02 = 0.03f; p.m10 = 0.03f; p.m11 = 0.91f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.13f; p.m22 = 0.85f; p.gammaMid = 1.05f; p.contrast = 1.3f; p.toe = 0.4f; p.shoulder = 0.3f; p.sT_r = -0.012f; p.sT_g = 0.002f; p.sT_b = 0.016f; p.mT_r = 0.014f; p.mT_g = 0.002f; p.mT_b = -0.014f; p.hT_r = 0.022f; p.hT_g = 0.004f; p.hT_b = -0.016f; p.numWindows = 2; p.wC0 = 28.0f; p.wW0 = 28.0f; p.wH0 = -4.0f; p.wS0 = 1.12f; p.wL0 = 0.96f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -4.0f; p.wS1 = 0.88f; p.wL1 = 0.86f; p.saturation = 1.16f; p.satShadows = 0.86f; p.satHighs = 0.94f; p.vibrance = 0.02f; p.density = 0.24f; p.highlightDesat = 0.28f; p.neutralProtect = 0.14f; break;
     case 27: // Cinema Warm 10 - Fire & Ice
-        p.sl_r = 1.1f; p.sl_g = 1.02f; p.sl_b = 0.88f; p.of_r = -0.05f; p.of_b = 0.06f; p.contrast = 1.22f; p.toe = 0.15f; p.shoulder = 0.25f; p.hT_r = 0.034f; p.hT_g = 0.016f; p.hT_b = -0.03f; p.numWindows = 3; p.wC0 = 25.0f; p.wW0 = 26.0f; p.wH0 = 4.0f; p.wS0 = 1.15f; p.wC1 = 200.0f; p.wW1 = 45.0f; p.wH1 = 0.0f; p.wS1 = 1.2f; p.wC2 = 110.0f; p.wW2 = 40.0f; p.wH2 = -10.0f; p.wS2 = 0.8f; p.saturation = 1.15f; p.vibrance = 0.15f; p.density = 0.08f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.9f; p.m01 = 0.07f; p.m02 = 0.03f; p.m10 = 0.02f; p.m11 = 0.9f; p.m12 = 0.08f; p.m20 = 0.01f; p.m21 = 0.16f; p.m22 = 0.83f; p.gammaMid = 1.01f; p.contrast = 1.28f; p.toe = 0.34f; p.shoulder = 0.34f; p.sT_r = -0.028f; p.sT_g = 0.008f; p.sT_b = 0.032f; p.hT_r = 0.026f; p.hT_g = 0.005f; p.hT_b = -0.02f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 26.0f; p.wH0 = -5.0f; p.wS0 = 1.18f; p.wL0 = 1.02f; p.wC1 = 200.0f; p.wW1 = 45.0f; p.wH1 = -4.0f; p.wS1 = 1.22f; p.wL1 = 0.84f; p.wC2 = 115.0f; p.wW2 = 40.0f; p.wH2 = -14.0f; p.wS2 = 0.78f; p.wL2 = 0.84f; p.saturation = 1.22f; p.satShadows = 0.98f; p.satHighs = 0.96f; p.vibrance = 0.1f; p.density = 0.24f; p.highlightDesat = 0.22f; p.neutralProtect = 0.1f; break;
     case 28: // Cinema Blue 1 - Steel Blue
-        p.sl_r = 0.96f; p.sl_b = 1.06f; p.of_r = -0.01f; p.of_b = 0.012f; p.contrast = 1.14f; p.toe = 0.1f; p.shoulder = 0.2f; p.numWindows = 2; p.wC0 = 28.0f; p.wW0 = 28.0f; p.wH0 = -3.0f; p.wS0 = 0.95f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.05f; p.saturation = 0.9f; p.vibrance = 0.05f; p.highlightDesat = 0.2f; break;
+        p.m00 = 0.93f; p.m01 = 0.04f; p.m02 = 0.03f; p.m10 = 0.01f; p.m11 = 0.92f; p.m12 = 0.07f; p.m20 = 0.02f; p.m21 = 0.12f; p.m22 = 0.86f; p.gammaMid = 1.01f; p.contrast = 1.22f; p.toe = 0.28f; p.shoulder = 0.32f; p.sT_r = -0.014f; p.sT_g = 0.003f; p.sT_b = 0.018f; p.mT_r = -0.008f; p.mT_b = 0.01f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 26.0f; p.wH0 = -4.0f; p.wS0 = 1.08f; p.wL0 = 1.03f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -4.0f; p.wS1 = 1.12f; p.wL1 = 0.86f; p.wC2 = 115.0f; p.wW2 = 40.0f; p.wH2 = 8.0f; p.wS2 = 0.82f; p.wL2 = 0.88f; p.saturation = 1.08f; p.satShadows = 0.92f; p.satHighs = 0.94f; p.vibrance = 0.04f; p.density = 0.18f; p.highlightDesat = 0.22f; p.neutralProtect = 0.16f; break;
     case 29: // Cinema Blue 2 - Teal Noir
-        p.sl_b = 0.98f; p.of_r = -0.045f; p.of_g = 0.004f; p.of_b = 0.05f; p.gammaMid = 1.06f; p.contrast = 1.26f; p.toe = 0.25f; p.shoulder = 0.25f; p.numWindows = 3; p.wC0 = 190.0f; p.wW0 = 45.0f; p.wH0 = 0.0f; p.wS0 = 1.2f; p.wC1 = 28.0f; p.wW1 = 28.0f; p.wH1 = -4.0f; p.wS1 = 0.95f; p.wC2 = 60.0f; p.wW2 = 25.0f; p.wH2 = 0.0f; p.wS2 = 0.7f; p.saturation = 0.9f; p.satHighs = 0.8f; p.density = 0.1f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.9f; p.m01 = 0.05f; p.m02 = 0.05f; p.m11 = 0.9f; p.m12 = 0.1f; p.m20 = 0.01f; p.m21 = 0.17f; p.m22 = 0.82f; p.gammaMid = 1.04f; p.contrast = 1.3f; p.toe = 0.4f; p.shoulder = 0.34f; p.sT_r = -0.028f; p.sT_g = 0.01f; p.sT_b = 0.026f; p.mT_r = -0.01f; p.mT_g = 0.004f; p.mT_b = 0.01f; p.hT_r = 0.01f; p.hT_g = 0.002f; p.hT_b = -0.008f; p.numWindows = 3; p.wC0 = 192.0f; p.wW0 = 45.0f; p.wH0 = 0.0f; p.wS0 = 1.2f; p.wL0 = 0.84f; p.wC1 = 22.0f; p.wW1 = 26.0f; p.wH1 = -5.0f; p.wS1 = 1.12f; p.wL1 = 1.03f; p.wC2 = 60.0f; p.wW2 = 25.0f; p.wH2 = -4.0f; p.wS2 = 0.7f; p.wL2 = 0.9f; p.saturation = 1.12f; p.satShadows = 0.96f; p.satHighs = 0.86f; p.vibrance = 0.02f; p.density = 0.26f; p.highlightDesat = 0.28f; p.neutralProtect = 0.1f; break;
     case 30: // Cinema Blue 3 - Arctic
-        p.sl_r = 0.96f; p.sl_b = 1.08f; p.of_r = -0.01f; p.of_b = 0.014f; p.gammaMid = 0.9f; p.contrast = 1.08f; p.lift = 0.008f; p.gainWhite = 1.03f; p.shoulder = 0.3f; p.numWindows = 2; p.wC0 = 25.0f; p.wW0 = 26.0f; p.wH0 = -6.0f; p.wS0 = 0.85f; p.wC1 = 60.0f; p.wW1 = 25.0f; p.wH1 = 0.0f; p.wS1 = 0.6f; p.saturation = 0.72f; p.satShadows = 0.6f; p.highlightDesat = 0.4f; break;
+        p.m00 = 0.94f; p.m01 = 0.03f; p.m02 = 0.03f; p.m10 = 0.01f; p.m11 = 0.92f; p.m12 = 0.07f; p.m20 = 0.02f; p.m21 = 0.12f; p.m22 = 0.86f; p.gammaMid = 0.95f; p.contrast = 1.14f; p.lift = 0.005f; p.gainWhite = 1.01f; p.toe = 0.12f; p.shoulder = 0.36f; p.sT_r = -0.014f; p.sT_g = 0.004f; p.sT_b = 0.018f; p.mT_r = -0.006f; p.mT_g = 0.001f; p.mT_b = 0.01f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 26.0f; p.wH0 = -5.0f; p.wS0 = 1.0f; p.wL0 = 1.02f; p.wC1 = 60.0f; p.wW1 = 25.0f; p.wH1 = 0.0f; p.wS1 = 0.62f; p.wL1 = 0.92f; p.wC2 = 212.0f; p.wW2 = 42.0f; p.wH2 = -4.0f; p.wS2 = 1.08f; p.wL2 = 0.9f; p.saturation = 0.88f; p.satShadows = 0.72f; p.satHighs = 0.94f; p.density = 0.1f; p.highlightDesat = 0.36f; p.neutralProtect = 0.18f; break;
     case 31: // Cinema Blue 4 - Midnight
-        p.sl_r = 0.97f; p.sl_g = 0.98f; p.sl_b = 1.05f; p.of_r = -0.024f; p.of_g = -0.008f; p.of_b = 0.04f; p.gammaMid = 1.15f; p.contrast = 1.3f; p.gainWhite = 0.98f; p.toe = 0.35f; p.shoulder = 0.25f; p.numWindows = 2; p.wC0 = 28.0f; p.wW0 = 28.0f; p.wH0 = -4.0f; p.wS0 = 0.9f; p.wC1 = 60.0f; p.wW1 = 25.0f; p.wH1 = 0.0f; p.wS1 = 0.7f; p.saturation = 0.8f; p.density = 0.1f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.9f; p.m01 = 0.05f; p.m02 = 0.05f; p.m10 = 0.01f; p.m11 = 0.89f; p.m12 = 0.1f; p.m20 = 0.02f; p.m21 = 0.14f; p.m22 = 0.84f; p.gammaMid = 1.07f; p.contrast = 1.34f; p.gainWhite = 0.98f; p.toe = 0.44f; p.shoulder = 0.32f; p.sT_r = -0.02f; p.sT_g = -0.004f; p.sT_b = 0.03f; p.mT_r = -0.01f; p.mT_g = -0.002f; p.mT_b = 0.016f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 28.0f; p.wH0 = -4.0f; p.wS0 = 1.04f; p.wL0 = 1.02f; p.wC1 = 60.0f; p.wW1 = 25.0f; p.wH1 = 0.0f; p.wS1 = 0.7f; p.wL1 = 0.9f; p.wC2 = 225.0f; p.wW2 = 40.0f; p.wH2 = -4.0f; p.wS2 = 1.12f; p.wL2 = 0.84f; p.saturation = 1.04f; p.satShadows = 0.95f; p.satHighs = 0.92f; p.density = 0.24f; p.highlightDesat = 0.28f; p.neutralProtect = 0.1f; break;
     case 32: // Cinema Blue 5 - Cyan Dream
-        p.sl_r = 0.98f; p.sl_g = 1.02f; p.sl_b = 1.04f; p.of_r = -0.01f; p.of_g = 0.006f; p.of_b = 0.012f; p.gammaMid = 0.92f; p.contrast = 1.02f; p.lift = 0.035f; p.shoulder = 0.4f; p.numWindows = 2; p.wC0 = 190.0f; p.wW0 = 45.0f; p.wH0 = 0.0f; p.wS0 = 1.2f; p.wC1 = 25.0f; p.wW1 = 24.0f; p.wH1 = 0.0f; p.wS1 = 0.95f; p.saturation = 0.95f; p.satShadows = 0.8f; p.vibrance = 0.1f; p.highlightDesat = 0.35f; break;
+        p.m00 = 0.93f; p.m01 = 0.04f; p.m02 = 0.03f; p.m10 = 0.01f; p.m11 = 0.91f; p.m12 = 0.08f; p.m20 = 0.02f; p.m21 = 0.15f; p.m22 = 0.83f; p.gammaMid = 0.96f; p.contrast = 1.12f; p.lift = 0.022f; p.toe = 0.08f; p.shoulder = 0.44f; p.sT_r = -0.014f; p.sT_g = 0.008f; p.sT_b = 0.016f; p.hT_r = 0.008f; p.hT_g = 0.002f; p.hT_b = -0.004f; p.numWindows = 2; p.wC0 = 190.0f; p.wW0 = 45.0f; p.wH0 = 0.0f; p.wS0 = 1.2f; p.wL0 = 0.9f; p.wC1 = 22.0f; p.wW1 = 24.0f; p.wH1 = -3.0f; p.wS1 = 1.06f; p.wL1 = 1.03f; p.saturation = 1.18f; p.satShadows = 0.84f; p.satHighs = 0.96f; p.vibrance = 0.12f; p.density = 0.12f; p.highlightDesat = 0.32f; p.neutralProtect = 0.16f; break;
     case 33: // Cinema Blue 6 - Blue Hour
-        p.sl_r = 1.02f; p.sl_g = 0.98f; p.sl_b = 1.04f; p.of_r = -0.005f; p.of_g = -0.012f; p.of_b = 0.04f; p.contrast = 1.16f; p.lift = 0.006f; p.toe = 0.1f; p.shoulder = 0.25f; p.hT_r = 0.014f; p.hT_g = 0.006f; p.numWindows = 2; p.wC0 = 25.0f; p.wW0 = 26.0f; p.wH0 = 2.0f; p.wS0 = 1.06f; p.wC1 = 260.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.12f; p.vibrance = 0.1f; p.density = 0.05f; p.highlightDesat = 0.2f; break;
+        p.m00 = 0.92f; p.m01 = 0.04f; p.m02 = 0.04f; p.m10 = 0.01f; p.m11 = 0.9f; p.m12 = 0.09f; p.m20 = 0.03f; p.m21 = 0.12f; p.m22 = 0.85f; p.gammaMid = 1.01f; p.contrast = 1.24f; p.lift = 0.004f; p.toe = 0.28f; p.shoulder = 0.32f; p.sT_r = -0.012f; p.sT_g = -0.004f; p.sT_b = 0.024f; p.hT_r = 0.012f; p.hT_g = 0.003f; p.hT_b = -0.004f; p.numWindows = 2; p.wC0 = 22.0f; p.wW0 = 26.0f; p.wH0 = -4.0f; p.wS0 = 1.12f; p.wL0 = 1.03f; p.wC1 = 255.0f; p.wW1 = 40.0f; p.wH1 = -6.0f; p.wS1 = 1.12f; p.wL1 = 0.88f; p.saturation = 1.16f; p.satShadows = 0.94f; p.satHighs = 0.95f; p.vibrance = 0.08f; p.density = 0.18f; p.highlightDesat = 0.22f; p.neutralProtect = 0.14f; break;
     case 34: // Cinema Blue 7 - Ocean Travel
-        p.sl_r = 0.99f; p.sl_g = 1.01f; p.sl_b = 1.03f; p.gammaMid = 0.95f; p.contrast = 1.14f; p.gainWhite = 1.02f; p.toe = 0.06f; p.shoulder = 0.2f; p.numWindows = 3; p.wC0 = 200.0f; p.wW0 = 45.0f; p.wH0 = 0.0f; p.wS0 = 1.3f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -8.0f; p.wS1 = 1.2f; p.wC2 = 25.0f; p.wW2 = 24.0f; p.wH2 = 3.0f; p.wS2 = 1.06f; p.saturation = 1.15f; p.vibrance = 0.2f; p.highlightDesat = 0.15f; break;
+        p.m00 = 0.94f; p.m01 = 0.04f; p.m02 = 0.02f; p.m10 = 0.01f; p.m11 = 0.92f; p.m12 = 0.07f; p.m20 = 0.02f; p.m21 = 0.14f; p.m22 = 0.84f; p.gammaMid = 0.98f; p.contrast = 1.2f; p.gainWhite = 1.01f; p.toe = 0.22f; p.shoulder = 0.28f; p.numWindows = 3; p.wC0 = 198.0f; p.wW0 = 45.0f; p.wH0 = -2.0f; p.wS0 = 1.22f; p.wL0 = 0.88f; p.wC1 = 218.0f; p.wW1 = 40.0f; p.wH1 = -6.0f; p.wS1 = 1.18f; p.wL1 = 0.86f; p.wC2 = 22.0f; p.wW2 = 24.0f; p.wH2 = -4.0f; p.wS2 = 1.1f; p.wL2 = 1.03f; p.saturation = 1.24f; p.satShadows = 0.95f; p.satHighs = 0.96f; p.vibrance = 0.14f; p.density = 0.16f; p.highlightDesat = 0.18f; p.neutralProtect = 0.22f; break;
     case 35: // Cinema Blue 8 - Cold Interview
-        p.sl_r = 0.98f; p.sl_b = 1.03f; p.of_r = -0.006f; p.of_b = 0.008f; p.contrast = 1.12f; p.toe = 0.05f; p.shoulder = 0.25f; p.numWindows = 2; p.wC0 = 25.0f; p.wW0 = 26.0f; p.wH0 = 0.0f; p.wS0 = 1.04f; p.wC1 = 110.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.85f; p.saturation = 0.96f; p.vibrance = 0.1f; p.highlightDesat = 0.2f; break;
+        p.m00 = 0.94f; p.m01 = 0.03f; p.m02 = 0.03f; p.m10 = 0.01f; p.m11 = 0.93f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.1f; p.m22 = 0.88f; p.contrast = 1.18f; p.toe = 0.22f; p.shoulder = 0.3f; p.sT_r = -0.01f; p.sT_g = 0.002f; p.sT_b = 0.012f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 26.0f; p.wH0 = -4.0f; p.wS0 = 1.12f; p.wL0 = 1.04f; p.wC1 = 115.0f; p.wW1 = 40.0f; p.wH1 = 6.0f; p.wS1 = 0.84f; p.wL1 = 0.9f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = -2.0f; p.wS2 = 1.08f; p.wL2 = 0.9f; p.saturation = 1.12f; p.satShadows = 0.94f; p.satHighs = 0.95f; p.vibrance = 0.08f; p.density = 0.14f; p.highlightDesat = 0.22f; p.neutralProtect = 0.26f; break;
     case 36: // Cinema Blue 9 - Neon Nights
-        p.of_r = -0.012f; p.of_g = -0.012f; p.of_b = 0.03f; p.gammaMid = 1.05f; p.contrast = 1.24f; p.toe = 0.22f; p.shoulder = 0.15f; p.numWindows = 3; p.wC0 = 190.0f; p.wW0 = 40.0f; p.wH0 = 0.0f; p.wS0 = 1.3f; p.wC1 = 300.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.3f; p.wC2 = 60.0f; p.wW2 = 25.0f; p.wH2 = 0.0f; p.wS2 = 0.75f; p.saturation = 1.2f; p.satHighs = 1.2f; p.vibrance = 0.2f; p.highlightDesat = 0.05f; break;
+        p.m00 = 0.9f; p.m01 = 0.04f; p.m02 = 0.06f; p.m10 = 0.01f; p.m11 = 0.9f; p.m12 = 0.09f; p.m20 = 0.02f; p.m21 = 0.13f; p.m22 = 0.85f; p.gammaMid = 1.03f; p.contrast = 1.3f; p.toe = 0.36f; p.shoulder = 0.26f; p.sT_r = -0.016f; p.sT_g = -0.002f; p.sT_b = 0.026f; p.numWindows = 4; p.wC0 = 190.0f; p.wW0 = 40.0f; p.wH0 = 0.0f; p.wS0 = 1.24f; p.wL0 = 0.88f; p.wC1 = 300.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.24f; p.wL1 = 0.9f; p.wC2 = 60.0f; p.wW2 = 25.0f; p.wH2 = 0.0f; p.wS2 = 0.74f; p.wL2 = 0.9f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -3.0f; p.wS3 = 1.05f; p.wL3 = 1.02f; p.saturation = 1.26f; p.satShadows = 0.96f; p.satHighs = 1.08f; p.vibrance = 0.14f; p.density = 0.22f; p.highlightDesat = 0.1f; p.neutralProtect = 0.12f; break;
     case 37: // Cinema Blue 10 - Slate Film
-        p.sl_r = 0.98f; p.sl_b = 1.03f; p.of_r = -0.008f; p.of_b = 0.01f; p.contrast = 1.18f; p.lift = 0.02f; p.toe = 0.15f; p.shoulder = 0.35f; p.numWindows = 2; p.wC0 = 25.0f; p.wW0 = 26.0f; p.wH0 = 0.0f; p.wS0 = 0.95f; p.wC1 = 110.0f; p.wW1 = 40.0f; p.wH1 = -8.0f; p.wS1 = 0.8f; p.saturation = 0.75f; p.satShadows = 0.6f; p.density = 0.15f; p.highlightDesat = 0.35f; break;
+        p.m00 = 0.93f; p.m01 = 0.04f; p.m02 = 0.03f; p.m10 = 0.02f; p.m11 = 0.92f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.11f; p.m22 = 0.87f; p.gammaMid = 1.01f; p.contrast = 1.24f; p.lift = 0.01f; p.toe = 0.28f; p.shoulder = 0.38f; p.sT_r = -0.012f; p.sT_g = 0.002f; p.sT_b = 0.014f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 26.0f; p.wH0 = -3.0f; p.wS0 = 1.06f; p.wL0 = 1.02f; p.wC1 = 115.0f; p.wW1 = 40.0f; p.wH1 = -10.0f; p.wS1 = 0.78f; p.wL1 = 0.86f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = -2.0f; p.wS2 = 1.04f; p.wL2 = 0.88f; p.saturation = 0.98f; p.satShadows = 0.74f; p.satHighs = 0.94f; p.density = 0.22f; p.highlightDesat = 0.34f; p.neutralProtect = 0.18f; break;
     case 38: // Terra Tones 1 - Terracotta
-        p.sl_r = 1.05f; p.sl_b = 0.94f; p.contrast = 1.12f; p.lift = 0.012f; p.toe = 0.05f; p.shoulder = 0.25f; p.numWindows = 3; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -30.0f; p.wS0 = 0.65f; p.wC1 = 30.0f; p.wW1 = 26.0f; p.wH1 = -8.0f; p.wS1 = 1.15f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 5.0f; p.wS2 = 0.7f; p.saturation = 0.98f; p.density = 0.15f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.92f; p.m01 = 0.06f; p.m02 = 0.02f; p.m10 = 0.04f; p.m11 = 0.9f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.12f; p.m22 = 0.86f; p.gammaMid = 1.01f; p.contrast = 1.22f; p.lift = 0.006f; p.toe = 0.26f; p.shoulder = 0.34f; p.mT_r = 0.012f; p.mT_g = 0.002f; p.mT_b = -0.01f; p.hT_r = 0.012f; p.hT_g = 0.002f; p.hT_b = -0.008f; p.numWindows = 4; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -28.0f; p.wS0 = 0.74f; p.wL0 = 0.84f; p.wC1 = 28.0f; p.wW1 = 26.0f; p.wH1 = -8.0f; p.wS1 = 1.18f; p.wL1 = 0.96f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 4.0f; p.wS2 = 0.76f; p.wL2 = 0.88f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.1f; p.wL3 = 1.02f; p.saturation = 1.14f; p.satShadows = 0.94f; p.satHighs = 0.92f; p.vibrance = 0.04f; p.density = 0.24f; p.highlightDesat = 0.24f; p.neutralProtect = 0.18f; break;
     case 39: // Terra Tones 2 - Olive Grove
-        p.sl_r = 1.02f; p.sl_g = 1.02f; p.sl_b = 0.93f; p.pw_g = 0.98f; p.pw_b = 1.02f; p.contrast = 1.14f; p.lift = 0.01f; p.toe = 0.08f; p.shoulder = 0.25f; p.numWindows = 3; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -40.0f; p.wS0 = 0.8f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = -10.0f; p.wS1 = 0.85f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.65f; p.saturation = 0.95f; p.density = 0.12f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.93f; p.m01 = 0.06f; p.m02 = 0.01f; p.m10 = 0.05f; p.m11 = 0.89f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.13f; p.m22 = 0.85f; p.gammaMid = 1.01f; p.contrast = 1.22f; p.lift = 0.005f; p.toe = 0.26f; p.shoulder = 0.34f; p.sT_r = -0.006f; p.sT_g = 0.006f; p.sT_b = -0.004f; p.mT_r = 0.006f; p.mT_g = 0.004f; p.mT_b = -0.01f; p.numWindows = 4; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -36.0f; p.wS0 = 0.84f; p.wL0 = 0.84f; p.wC1 = 62.0f; p.wW1 = 24.0f; p.wH1 = -10.0f; p.wS1 = 0.88f; p.wL1 = 0.9f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.72f; p.wL2 = 0.88f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.08f; p.wL3 = 1.02f; p.saturation = 1.12f; p.satShadows = 0.92f; p.satHighs = 0.9f; p.vibrance = 0.02f; p.density = 0.22f; p.highlightDesat = 0.24f; p.neutralProtect = 0.18f; break;
     case 40: // Terra Tones 3 - Clay Matte
-        p.sl_r = 1.03f; p.sl_b = 0.96f; p.of_r = 0.012f; p.of_g = 0.006f; p.of_b = -0.004f; p.gammaMid = 0.98f; p.lift = 0.05f; p.shoulder = 0.45f; p.numWindows = 3; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -25.0f; p.wS0 = 0.6f; p.wC1 = 30.0f; p.wW1 = 26.0f; p.wH1 = -4.0f; p.wS1 = 1.0f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.6f; p.saturation = 0.8f; p.satShadows = 0.65f; p.density = 0.1f; p.highlightDesat = 0.4f; break;
+        p.m00 = 0.93f; p.m01 = 0.05f; p.m02 = 0.02f; p.m10 = 0.04f; p.m11 = 0.9f; p.m12 = 0.06f; p.m20 = 0.03f; p.m21 = 0.11f; p.m22 = 0.86f; p.contrast = 1.12f; p.lift = 0.028f; p.toe = 0.04f; p.shoulder = 0.46f; p.mT_r = 0.01f; p.mT_g = 0.002f; p.mT_b = -0.008f; p.numWindows = 3; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -24.0f; p.wS0 = 0.68f; p.wL0 = 0.86f; p.wC1 = 22.0f; p.wW1 = 24.0f; p.wH1 = -4.0f; p.wS1 = 1.08f; p.wL1 = 1.02f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.68f; p.wL2 = 0.88f; p.saturation = 1.02f; p.satShadows = 0.74f; p.satHighs = 0.9f; p.density = 0.18f; p.highlightDesat = 0.38f; p.neutralProtect = 0.18f; break;
     case 41: // Terra Tones 4 - Sand & Sea
-        p.sl_r = 1.03f; p.sl_g = 1.01f; p.sl_b = 0.98f; p.gammaMid = 0.95f; p.contrast = 1.1f; p.lift = 0.008f; p.gainWhite = 1.02f; p.toe = 0.04f; p.shoulder = 0.3f; p.numWindows = 4; p.wC0 = 200.0f; p.wW0 = 45.0f; p.wH0 = 0.0f; p.wS0 = 1.05f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -12.0f; p.wS1 = 0.95f; p.wC2 = 45.0f; p.wW2 = 30.0f; p.wH2 = -6.0f; p.wS2 = 1.05f; p.wC3 = 115.0f; p.wW3 = 45.0f; p.wH3 = -20.0f; p.wS3 = 0.7f; p.vibrance = 0.1f; p.density = 0.05f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.94f; p.m01 = 0.04f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.92f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.13f; p.m22 = 0.85f; p.gammaMid = 0.98f; p.contrast = 1.18f; p.lift = 0.005f; p.gainWhite = 1.01f; p.toe = 0.18f; p.shoulder = 0.34f; p.hT_r = 0.012f; p.hT_g = 0.003f; p.hT_b = -0.008f; p.numWindows = 5; p.wC0 = 200.0f; p.wW0 = 45.0f; p.wH0 = 0.0f; p.wS0 = 1.08f; p.wL0 = 0.9f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -10.0f; p.wS1 = 0.98f; p.wL1 = 0.88f; p.wC2 = 45.0f; p.wW2 = 30.0f; p.wH2 = -8.0f; p.wS2 = 1.04f; p.wL2 = 0.94f; p.wC3 = 115.0f; p.wW3 = 45.0f; p.wH3 = -20.0f; p.wS3 = 0.76f; p.wL3 = 0.88f; p.wC4 = 22.0f; p.wW4 = 24.0f; p.wH4 = -4.0f; p.wS4 = 1.08f; p.wL4 = 1.02f; p.saturation = 1.16f; p.satShadows = 0.94f; p.satHighs = 0.94f; p.vibrance = 0.08f; p.density = 0.14f; p.highlightDesat = 0.24f; p.neutralProtect = 0.22f; break;
     case 42: // Terra Tones 5 - Rust Film
-        p.sl_r = 1.06f; p.sl_g = 0.99f; p.sl_b = 0.92f; p.pw_r = 0.98f; p.pw_b = 1.04f; p.gammaMid = 1.05f; p.contrast = 1.22f; p.toe = 0.2f; p.shoulder = 0.3f; p.numWindows = 3; p.wC0 = 10.0f; p.wW0 = 28.0f; p.wH0 = 6.0f; p.wS0 = 1.18f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -28.0f; p.wS1 = 0.7f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.7f; p.saturation = 1.02f; p.satHighs = 0.9f; p.density = 0.28f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.91f; p.m01 = 0.07f; p.m02 = 0.02f; p.m10 = 0.05f; p.m11 = 0.89f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.13f; p.m22 = 0.85f; p.gammaMid = 1.03f; p.contrast = 1.28f; p.toe = 0.34f; p.shoulder = 0.36f; p.sT_r = -0.008f; p.sT_b = 0.006f; p.mT_r = 0.016f; p.mT_g = 0.002f; p.mT_b = -0.014f; p.numWindows = 4; p.wC0 = 8.0f; p.wW0 = 28.0f; p.wH0 = 6.0f; p.wS0 = 1.18f; p.wL0 = 0.88f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -26.0f; p.wS1 = 0.76f; p.wL1 = 0.84f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.72f; p.wL2 = 0.86f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.06f; p.wL3 = 1.01f; p.saturation = 1.16f; p.satShadows = 0.94f; p.satHighs = 0.88f; p.density = 0.3f; p.highlightDesat = 0.28f; p.neutralProtect = 0.14f; break;
     case 43: // Terra Tones 6 - Autumn Leaves
-        p.sl_r = 1.05f; p.sl_b = 0.94f; p.contrast = 1.16f; p.lift = 0.004f; p.toe = 0.08f; p.shoulder = 0.25f; p.numWindows = 3; p.wC0 = 40.0f; p.wW0 = 30.0f; p.wH0 = -8.0f; p.wS0 = 1.25f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -35.0f; p.wS1 = 0.85f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.75f; p.saturation = 1.12f; p.vibrance = 0.15f; p.density = 0.1f; p.highlightDesat = 0.2f; break;
+        p.m00 = 0.92f; p.m01 = 0.06f; p.m02 = 0.02f; p.m10 = 0.04f; p.m11 = 0.9f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.11f; p.m22 = 0.87f; p.contrast = 1.22f; p.lift = 0.002f; p.toe = 0.26f; p.shoulder = 0.32f; p.hT_r = 0.014f; p.hT_g = 0.004f; p.hT_b = -0.01f; p.numWindows = 4; p.wC0 = 40.0f; p.wW0 = 30.0f; p.wH0 = -12.0f; p.wS0 = 1.2f; p.wL0 = 0.92f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -34.0f; p.wS1 = 0.88f; p.wL1 = 0.84f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.76f; p.wL2 = 0.88f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.08f; p.wL3 = 1.02f; p.saturation = 1.22f; p.satShadows = 0.96f; p.satHighs = 0.94f; p.vibrance = 0.12f; p.density = 0.2f; p.highlightDesat = 0.2f; p.neutralProtect = 0.18f; break;
     case 44: // Terra Tones 7 - Coffee Tones
-        p.sl_r = 1.03f; p.sl_g = 0.99f; p.sl_b = 0.93f; p.of_r = 0.018f; p.of_g = 0.008f; p.of_b = -0.008f; p.gammaMid = 1.06f; p.contrast = 1.18f; p.lift = 0.01f; p.toe = 0.15f; p.shoulder = 0.3f; p.numWindows = 2; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -30.0f; p.wS0 = 0.6f; p.wC1 = 220.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.6f; p.saturation = 0.9f; p.satHighs = 0.9f; p.density = 0.18f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.92f; p.m01 = 0.06f; p.m02 = 0.02f; p.m10 = 0.05f; p.m11 = 0.89f; p.m12 = 0.06f; p.m20 = 0.03f; p.m21 = 0.12f; p.m22 = 0.85f; p.gammaMid = 1.04f; p.contrast = 1.24f; p.lift = 0.006f; p.toe = 0.3f; p.shoulder = 0.36f; p.sT_r = 0.01f; p.sT_g = 0.002f; p.sT_b = -0.008f; p.mT_r = 0.014f; p.mT_g = 0.002f; p.mT_b = -0.012f; p.hT_r = 0.01f; p.hT_g = 0.002f; p.hT_b = -0.006f; p.numWindows = 3; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -28.0f; p.wS0 = 0.7f; p.wL0 = 0.84f; p.wC1 = 220.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.68f; p.wL1 = 0.86f; p.wC2 = 22.0f; p.wW2 = 24.0f; p.wH2 = -4.0f; p.wS2 = 1.1f; p.wL2 = 1.02f; p.saturation = 1.14f; p.satShadows = 0.9f; p.satHighs = 0.88f; p.vibrance = 0.04f; p.density = 0.22f; p.highlightDesat = 0.28f; p.neutralProtect = 0.14f; break;
     case 45: // Terra Tones 8 - Earth Pastel
-        p.sl_r = 1.02f; p.sl_b = 0.97f; p.gammaMid = 0.9f; p.lift = 0.035f; p.gainWhite = 1.02f; p.shoulder = 0.4f; p.numWindows = 3; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -22.0f; p.wS0 = 0.75f; p.wC1 = 30.0f; p.wW1 = 26.0f; p.wH1 = -4.0f; p.wS1 = 1.05f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.8f; p.saturation = 0.95f; p.satShadows = 0.7f; p.vibrance = 0.15f; p.highlightDesat = 0.35f; break;
+        p.m00 = 0.94f; p.m01 = 0.05f; p.m02 = 0.01f; p.m10 = 0.03f; p.m11 = 0.92f; p.m12 = 0.05f; p.m20 = 0.02f; p.m21 = 0.1f; p.m22 = 0.88f; p.gammaMid = 0.95f; p.contrast = 1.1f; p.lift = 0.02f; p.gainWhite = 1.01f; p.toe = 0.08f; p.shoulder = 0.42f; p.mT_r = 0.008f; p.mT_g = 0.002f; p.mT_b = -0.006f; p.numWindows = 4; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -22.0f; p.wS0 = 0.84f; p.wL0 = 0.88f; p.wC1 = 30.0f; p.wW1 = 26.0f; p.wH1 = -6.0f; p.wS1 = 1.1f; p.wL1 = 0.98f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.84f; p.wL2 = 0.9f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -3.0f; p.wS3 = 1.06f; p.wL3 = 1.03f; p.saturation = 1.22f; p.satShadows = 0.82f; p.satHighs = 0.95f; p.vibrance = 0.14f; p.density = 0.1f; p.highlightDesat = 0.3f; p.neutralProtect = 0.22f; break;
     case 46: // Terra Tones 9 - Dusty Road
-        p.sl_r = 1.04f; p.sl_g = 1.02f; p.sl_b = 0.96f; p.of_r = 0.008f; p.of_g = 0.006f; p.of_b = -0.004f; p.gammaMid = 0.98f; p.contrast = 1.06f; p.lift = 0.03f; p.shoulder = 0.4f; p.numWindows = 2; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -25.0f; p.wS0 = 0.6f; p.wC1 = 220.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.6f; p.saturation = 0.75f; p.satShadows = 0.55f; p.density = 0.12f; p.highlightDesat = 0.4f; break;
+        p.m00 = 0.93f; p.m01 = 0.06f; p.m02 = 0.01f; p.m10 = 0.04f; p.m11 = 0.9f; p.m12 = 0.06f; p.m20 = 0.03f; p.m21 = 0.12f; p.m22 = 0.85f; p.contrast = 1.14f; p.lift = 0.02f; p.toe = 0.1f; p.shoulder = 0.44f; p.mT_r = 0.01f; p.mT_g = 0.003f; p.mT_b = -0.008f; p.hT_r = 0.012f; p.hT_g = 0.004f; p.hT_b = -0.008f; p.numWindows = 3; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -24.0f; p.wS0 = 0.68f; p.wL0 = 0.86f; p.wC1 = 220.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.64f; p.wL1 = 0.88f; p.wC2 = 22.0f; p.wW2 = 24.0f; p.wH2 = -3.0f; p.wS2 = 1.04f; p.wL2 = 1.02f; p.saturation = 0.96f; p.satShadows = 0.68f; p.satHighs = 0.92f; p.density = 0.18f; p.highlightDesat = 0.38f; p.neutralProtect = 0.18f; break;
     case 47: // Terra Tones 10 - Canyon
-        p.sl_r = 1.07f; p.sl_b = 0.92f; p.gammaMid = 1.02f; p.contrast = 1.2f; p.toe = 0.12f; p.shoulder = 0.25f; p.numWindows = 3; p.wC0 = 25.0f; p.wW0 = 28.0f; p.wH0 = -6.0f; p.wS0 = 1.25f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -30.0f; p.wS1 = 0.7f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.55f; p.saturation = 1.08f; p.vibrance = 0.05f; p.density = 0.15f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.91f; p.m01 = 0.07f; p.m02 = 0.02f; p.m10 = 0.04f; p.m11 = 0.9f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.13f; p.m22 = 0.85f; p.gammaMid = 1.02f; p.contrast = 1.26f; p.toe = 0.3f; p.shoulder = 0.34f; p.mT_r = 0.014f; p.mT_g = 0.002f; p.mT_b = -0.012f; p.hT_r = 0.02f; p.hT_g = 0.004f; p.hT_b = -0.014f; p.numWindows = 3; p.wC0 = 25.0f; p.wW0 = 28.0f; p.wH0 = -8.0f; p.wS0 = 1.2f; p.wL0 = 0.96f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -28.0f; p.wS1 = 0.76f; p.wL1 = 0.84f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.6f; p.wL2 = 0.86f; p.saturation = 1.2f; p.satShadows = 0.96f; p.satHighs = 0.94f; p.vibrance = 0.06f; p.density = 0.24f; p.highlightDesat = 0.24f; p.neutralProtect = 0.16f; break;
     case 48: // Terra Tones 11 - Safari
-        p.sl_r = 1.04f; p.sl_g = 1.03f; p.sl_b = 0.92f; p.pw_b = 1.03f; p.contrast = 1.14f; p.lift = 0.006f; p.toe = 0.06f; p.shoulder = 0.3f; p.numWindows = 3; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -38.0f; p.wS0 = 0.85f; p.wC1 = 55.0f; p.wW1 = 28.0f; p.wH1 = -6.0f; p.wS1 = 1.12f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.8f; p.vibrance = 0.05f; p.density = 0.1f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.93f; p.m01 = 0.06f; p.m02 = 0.01f; p.m10 = 0.04f; p.m11 = 0.9f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.12f; p.m22 = 0.86f; p.contrast = 1.2f; p.lift = 0.004f; p.toe = 0.24f; p.shoulder = 0.34f; p.hT_r = 0.014f; p.hT_g = 0.005f; p.hT_b = -0.012f; p.numWindows = 4; p.wC0 = 115.0f; p.wW0 = 45.0f; p.wH0 = -36.0f; p.wS0 = 0.88f; p.wL0 = 0.84f; p.wC1 = 55.0f; p.wW1 = 28.0f; p.wH1 = -10.0f; p.wS1 = 1.08f; p.wL1 = 0.92f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.8f; p.wL2 = 0.88f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.08f; p.wL3 = 1.02f; p.saturation = 1.16f; p.satShadows = 0.94f; p.satHighs = 0.92f; p.vibrance = 0.06f; p.density = 0.2f; p.highlightDesat = 0.24f; p.neutralProtect = 0.18f; break;
     case 49: // Terra Tones 12 - Brick & Stone
-        p.sl_r = 1.04f; p.sl_g = 0.99f; p.sl_b = 0.97f; p.of_r = 0.006f; p.of_b = -0.002f; p.contrast = 1.2f; p.toe = 0.15f; p.shoulder = 0.25f; p.hT_r = -0.004f; p.hT_g = 0.004f; p.hT_b = 0.01f; p.numWindows = 3; p.wC0 = 8.0f; p.wW0 = 28.0f; p.wH0 = 4.0f; p.wS0 = 1.15f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -25.0f; p.wS1 = 0.65f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.75f; p.saturation = 0.92f; p.density = 0.22f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.92f; p.m01 = 0.05f; p.m02 = 0.03f; p.m10 = 0.02f; p.m11 = 0.91f; p.m12 = 0.07f; p.m20 = 0.02f; p.m21 = 0.11f; p.m22 = 0.87f; p.gammaMid = 1.01f; p.contrast = 1.26f; p.toe = 0.32f; p.shoulder = 0.32f; p.sT_r = -0.006f; p.sT_b = 0.008f; p.mT_r = 0.008f; p.mT_b = -0.004f; p.numWindows = 4; p.wC0 = 6.0f; p.wW0 = 28.0f; p.wH0 = 4.0f; p.wS0 = 1.14f; p.wL0 = 0.9f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -24.0f; p.wS1 = 0.72f; p.wL1 = 0.86f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = -2.0f; p.wS2 = 0.78f; p.wL2 = 0.88f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -3.0f; p.wS3 = 1.06f; p.wL3 = 1.02f; p.saturation = 1.12f; p.satShadows = 0.94f; p.satHighs = 0.94f; p.vibrance = 0.02f; p.density = 0.24f; p.highlightDesat = 0.24f; p.neutralProtect = 0.18f; break;
     case 50: // Terra Tones 13 - Harvest Gold
-        p.sl_r = 1.07f; p.sl_g = 1.03f; p.sl_b = 0.9f; p.gammaMid = 0.96f; p.contrast = 1.12f; p.lift = 0.008f; p.toe = 0.05f; p.shoulder = 0.3f; p.numWindows = 3; p.wC0 = 50.0f; p.wW0 = 30.0f; p.wH0 = -4.0f; p.wS0 = 1.2f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -30.0f; p.wS1 = 0.8f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.75f; p.saturation = 1.06f; p.vibrance = 0.1f; p.density = 0.1f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.93f; p.m01 = 0.06f; p.m02 = 0.01f; p.m10 = 0.04f; p.m11 = 0.9f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.12f; p.m22 = 0.86f; p.gammaMid = 0.99f; p.contrast = 1.2f; p.lift = 0.005f; p.toe = 0.22f; p.shoulder = 0.36f; p.mT_r = 0.012f; p.mT_g = 0.004f; p.mT_b = -0.012f; p.hT_r = 0.018f; p.hT_g = 0.005f; p.hT_b = -0.014f; p.numWindows = 4; p.wC0 = 50.0f; p.wW0 = 30.0f; p.wH0 = -10.0f; p.wS0 = 1.14f; p.wL0 = 0.92f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -30.0f; p.wS1 = 0.84f; p.wL1 = 0.86f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.78f; p.wL2 = 0.88f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.1f; p.wL3 = 1.03f; p.saturation = 1.18f; p.satShadows = 0.94f; p.satHighs = 0.94f; p.vibrance = 0.08f; p.density = 0.2f; p.highlightDesat = 0.24f; p.neutralProtect = 0.16f; break;
     case 51: // Signature Creative 1 - Kodak 2383
-        p.sl_r = 1.04f; p.sl_b = 0.96f; p.of_r = -0.02f; p.of_b = 0.028f; p.contrast = 1.22f; p.toe = 0.2f; p.shoulder = 0.35f; p.numWindows = 3; p.wC0 = 10.0f; p.wW0 = 25.0f; p.wH0 = 3.0f; p.wS0 = 1.12f; p.wC1 = 120.0f; p.wW1 = 40.0f; p.wH1 = -10.0f; p.wS1 = 0.82f; p.wC2 = 230.0f; p.wW2 = 35.0f; p.wH2 = -6.0f; p.wS2 = 1.0f; p.saturation = 1.08f; p.density = 0.22f; p.highlightDesat = 0.35f; break;
+        p.m00 = 0.91f; p.m01 = 0.07f; p.m02 = 0.02f; p.m10 = 0.03f; p.m11 = 0.9f; p.m12 = 0.07f; p.m20 = 0.02f; p.m21 = 0.13f; p.m22 = 0.85f; p.sl_r = 1.02f; p.sl_b = 0.98f; p.of_r = -0.008f; p.of_g = 0.001f; p.of_b = 0.011f; p.gammaMid = 1.02f; p.contrast = 1.24f; p.lift = 0.002f; p.toe = 0.38f; p.shoulder = 0.42f; p.sT_r = -0.012f; p.sT_g = 0.003f; p.sT_b = 0.016f; p.mT_r = 0.004f; p.mT_g = 0.001f; p.mT_b = -0.004f; p.hT_r = 0.016f; p.hT_g = 0.004f; p.hT_b = -0.01f; p.numWindows = 5; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -3.0f; p.wS0 = 1.08f; p.wL0 = 1.03f; p.wC1 = 0.0f; p.wW1 = 22.0f; p.wH1 = 3.0f; p.wS1 = 1.12f; p.wL1 = 0.9f; p.wC2 = 118.0f; p.wW2 = 42.0f; p.wH2 = 8.0f; p.wS2 = 0.94f; p.wL2 = 0.82f; p.wC3 = 220.0f; p.wW3 = 40.0f; p.wH3 = -6.0f; p.wS3 = 1.08f; p.wL3 = 0.86f; p.wC4 = 56.0f; p.wW4 = 24.0f; p.wH4 = -10.0f; p.wS4 = 0.92f; p.wL4 = 0.94f; p.saturation = 1.18f; p.satShadows = 0.92f; p.satHighs = 0.9f; p.vibrance = 0.08f; p.density = 0.28f; p.highlightDesat = 0.3f; p.neutralProtect = 0.18f; break;
     case 52: // Signature Creative 2 - Kodak 2383 Warm
-        p.sl_r = 1.08f; p.sl_g = 1.01f; p.sl_b = 0.92f; p.of_r = -0.01f; p.of_b = 0.014f; p.contrast = 1.22f; p.toe = 0.18f; p.shoulder = 0.35f; p.mT_r = 0.01f; p.mT_g = 0.004f; p.mT_b = -0.01f; p.numWindows = 2; p.wC0 = 10.0f; p.wW0 = 25.0f; p.wH0 = 3.0f; p.wS0 = 1.12f; p.wC1 = 120.0f; p.wW1 = 40.0f; p.wH1 = -14.0f; p.wS1 = 0.8f; p.saturation = 1.1f; p.density = 0.22f; p.highlightDesat = 0.35f; break;
+        p.m00 = 0.91f; p.m01 = 0.07f; p.m02 = 0.02f; p.m10 = 0.03f; p.m11 = 0.9f; p.m12 = 0.07f; p.m20 = 0.02f; p.m21 = 0.12f; p.m22 = 0.86f; p.sl_r = 1.03f; p.sl_b = 0.97f; p.of_r = -0.004f; p.of_g = 0.001f; p.of_b = 0.006f; p.gammaMid = 1.01f; p.contrast = 1.24f; p.lift = 0.002f; p.toe = 0.35f; p.shoulder = 0.42f; p.sT_r = -0.008f; p.sT_g = 0.002f; p.sT_b = 0.01f; p.mT_r = 0.01f; p.mT_g = 0.002f; p.mT_b = -0.008f; p.hT_r = 0.022f; p.hT_g = 0.005f; p.hT_b = -0.014f; p.numWindows = 4; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -4.0f; p.wS0 = 1.12f; p.wL0 = 1.03f; p.wC1 = 0.0f; p.wW1 = 22.0f; p.wH1 = 3.0f; p.wS1 = 1.14f; p.wL1 = 0.9f; p.wC2 = 118.0f; p.wW2 = 42.0f; p.wH2 = -10.0f; p.wS2 = 0.86f; p.wL2 = 0.82f; p.wC3 = 220.0f; p.wW3 = 40.0f; p.wH3 = -4.0f; p.wS3 = 0.98f; p.wL3 = 0.86f; p.saturation = 1.2f; p.satShadows = 0.94f; p.satHighs = 0.9f; p.vibrance = 0.08f; p.density = 0.28f; p.highlightDesat = 0.3f; p.neutralProtect = 0.15f; break;
     case 53: // Signature Creative 3 - Kodak 2383 Cool
-        p.sl_b = 0.99f; p.of_r = -0.035f; p.of_b = 0.045f; p.contrast = 1.24f; p.toe = 0.22f; p.shoulder = 0.35f; p.numWindows = 3; p.wC0 = 10.0f; p.wW0 = 25.0f; p.wH0 = 2.0f; p.wS0 = 1.1f; p.wC1 = 120.0f; p.wW1 = 40.0f; p.wH1 = -8.0f; p.wS1 = 0.82f; p.wC2 = 200.0f; p.wW2 = 45.0f; p.wH2 = 0.0f; p.wS2 = 1.08f; p.saturation = 1.04f; p.density = 0.22f; p.highlightDesat = 0.35f; break;
+        p.m00 = 0.9f; p.m01 = 0.06f; p.m02 = 0.04f; p.m10 = 0.02f; p.m11 = 0.9f; p.m12 = 0.08f; p.m20 = 0.02f; p.m21 = 0.15f; p.m22 = 0.83f; p.of_r = -0.014f; p.of_g = 0.002f; p.of_b = 0.018f; p.gammaMid = 1.02f; p.contrast = 1.26f; p.lift = 0.002f; p.toe = 0.4f; p.shoulder = 0.42f; p.sT_r = -0.02f; p.sT_g = 0.005f; p.sT_b = 0.024f; p.hT_r = 0.01f; p.hT_g = 0.002f; p.hT_b = -0.004f; p.numWindows = 4; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -3.0f; p.wS0 = 1.08f; p.wL0 = 1.03f; p.wC1 = 0.0f; p.wW1 = 22.0f; p.wH1 = 2.0f; p.wS1 = 1.1f; p.wL1 = 0.9f; p.wC2 = 118.0f; p.wW2 = 42.0f; p.wH2 = 10.0f; p.wS2 = 0.9f; p.wL2 = 0.82f; p.wC3 = 200.0f; p.wW3 = 45.0f; p.wH3 = -2.0f; p.wS3 = 1.14f; p.wL3 = 0.86f; p.saturation = 1.16f; p.satShadows = 0.94f; p.satHighs = 0.9f; p.vibrance = 0.06f; p.density = 0.28f; p.highlightDesat = 0.3f; p.neutralProtect = 0.14f; break;
     case 54: // Signature Creative 4 - Fuji 3513
-        p.sl_g = 1.02f; p.sl_b = 0.98f; p.of_r = -0.008f; p.of_g = 0.012f; p.of_b = 0.022f; p.contrast = 1.18f; p.lift = 0.004f; p.toe = 0.15f; p.shoulder = 0.35f; p.numWindows = 3; p.wC0 = 120.0f; p.wW0 = 40.0f; p.wH0 = 6.0f; p.wS0 = 1.08f; p.wC1 = 190.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.08f; p.wC2 = 25.0f; p.wW2 = 24.0f; p.wH2 = 2.0f; p.wS2 = 1.04f; p.saturation = 1.04f; p.density = 0.18f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.93f; p.m01 = 0.05f; p.m02 = 0.02f; p.m10 = 0.01f; p.m11 = 0.91f; p.m12 = 0.08f; p.m20 = 0.03f; p.m21 = 0.15f; p.m22 = 0.82f; p.of_r = -0.004f; p.of_g = 0.005f; p.of_b = 0.009f; p.gammaMid = 1.01f; p.contrast = 1.22f; p.lift = 0.003f; p.toe = 0.34f; p.shoulder = 0.42f; p.sT_r = -0.01f; p.sT_g = 0.008f; p.sT_b = 0.014f; p.mT_r = 0.002f; p.mT_g = 0.005f; p.mT_b = -0.002f; p.hT_r = 0.012f; p.hT_g = 0.003f; p.hT_b = -0.006f; p.numWindows = 5; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -7.0f; p.wS0 = 1.12f; p.wL0 = 1.03f; p.wC1 = 2.0f; p.wW1 = 22.0f; p.wH1 = -4.0f; p.wS1 = 1.1f; p.wL1 = 0.9f; p.wC2 = 120.0f; p.wW2 = 44.0f; p.wH2 = 14.0f; p.wS2 = 1.04f; p.wL2 = 0.84f; p.wC3 = 205.0f; p.wW3 = 42.0f; p.wH3 = 4.0f; p.wS3 = 1.1f; p.wL3 = 0.88f; p.wC4 = 58.0f; p.wW4 = 24.0f; p.wH4 = -6.0f; p.wS4 = 0.9f; p.wL4 = 0.94f; p.saturation = 1.18f; p.satShadows = 0.92f; p.satHighs = 0.9f; p.vibrance = 0.08f; p.density = 0.24f; p.highlightDesat = 0.28f; p.neutralProtect = 0.18f; break;
     case 55: // Signature Creative 5 - Vision3 500T
-        p.sl_r = 1.05f; p.sl_g = 1.01f; p.sl_b = 0.95f; p.of_r = -0.018f; p.of_b = 0.026f; p.contrast = 1.14f; p.lift = 0.008f; p.toe = 0.12f; p.shoulder = 0.35f; p.numWindows = 2; p.wC0 = 25.0f; p.wW0 = 24.0f; p.wH0 = 3.0f; p.wS0 = 1.06f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.9f; p.density = 0.15f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.92f; p.m01 = 0.05f; p.m02 = 0.03f; p.m10 = 0.02f; p.m11 = 0.91f; p.m12 = 0.07f; p.m20 = 0.02f; p.m21 = 0.13f; p.m22 = 0.85f; p.sl_r = 1.02f; p.sl_b = 0.98f; p.of_r = -0.008f; p.of_b = 0.012f; p.gammaMid = 1.01f; p.contrast = 1.22f; p.lift = 0.005f; p.toe = 0.28f; p.shoulder = 0.4f; p.sT_r = -0.012f; p.sT_g = 0.002f; p.sT_b = 0.016f; p.hT_r = 0.014f; p.hT_g = 0.003f; p.hT_b = -0.008f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -4.0f; p.wS0 = 1.1f; p.wL0 = 1.03f; p.wC1 = 118.0f; p.wW1 = 40.0f; p.wH1 = 4.0f; p.wS1 = 0.92f; p.wL1 = 0.86f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = -4.0f; p.wS2 = 0.98f; p.wL2 = 0.88f; p.saturation = 1.16f; p.satShadows = 0.94f; p.satHighs = 0.94f; p.vibrance = 0.04f; p.density = 0.22f; p.highlightDesat = 0.3f; p.neutralProtect = 0.16f; break;
     case 56: // Signature Creative 6 - Vision3 250D
-        p.sl_r = 1.01f; p.of_r = -0.005f; p.of_b = 0.008f; p.contrast = 1.12f; p.lift = 0.004f; p.toe = 0.08f; p.shoulder = 0.3f; p.numWindows = 3; p.wC0 = 25.0f; p.wW0 = 24.0f; p.wH0 = 2.0f; p.wS0 = 1.06f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.06f; p.wC2 = 120.0f; p.wW2 = 40.0f; p.wH2 = -4.0f; p.wS2 = 0.92f; p.saturation = 1.06f; p.vibrance = 0.1f; p.density = 0.1f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.93f; p.m01 = 0.05f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.92f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.11f; p.m22 = 0.87f; p.contrast = 1.2f; p.lift = 0.003f; p.toe = 0.26f; p.shoulder = 0.38f; p.sT_r = -0.006f; p.sT_g = 0.002f; p.sT_b = 0.008f; p.hT_r = 0.012f; p.hT_g = 0.003f; p.hT_b = -0.006f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -4.0f; p.wS0 = 1.1f; p.wL0 = 1.03f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -4.0f; p.wS1 = 1.08f; p.wL1 = 0.88f; p.wC2 = 120.0f; p.wW2 = 40.0f; p.wH2 = 2.0f; p.wS2 = 0.96f; p.wL2 = 0.86f; p.saturation = 1.18f; p.satShadows = 0.94f; p.satHighs = 0.94f; p.vibrance = 0.1f; p.density = 0.2f; p.highlightDesat = 0.26f; p.neutralProtect = 0.24f; break;
     case 57: // Signature Creative 7 - Portra Film
-        p.sl_r = 1.03f; p.sl_b = 0.98f; p.gammaMid = 0.94f; p.contrast = 1.04f; p.lift = 0.025f; p.shoulder = 0.45f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 26.0f; p.wH0 = 0.0f; p.wS0 = 1.08f; p.wC1 = 120.0f; p.wW1 = 40.0f; p.wH1 = -6.0f; p.wS1 = 0.8f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.85f; p.saturation = 0.95f; p.satShadows = 0.75f; p.vibrance = 0.1f; p.density = 0.05f; p.highlightDesat = 0.4f; break;
+        p.m00 = 0.94f; p.m01 = 0.05f; p.m02 = 0.01f; p.m10 = 0.03f; p.m11 = 0.92f; p.m12 = 0.05f; p.m20 = 0.02f; p.m21 = 0.1f; p.m22 = 0.88f; p.gammaMid = 0.96f; p.contrast = 1.1f; p.lift = 0.016f; p.toe = 0.12f; p.shoulder = 0.48f; p.sT_r = -0.004f; p.sT_g = 0.004f; p.sT_b = 0.004f; p.mT_r = 0.008f; p.mT_g = 0.002f; p.mT_b = -0.004f; p.hT_r = 0.012f; p.hT_g = 0.004f; p.hT_b = -0.008f; p.numWindows = 3; p.wC0 = 20.0f; p.wW0 = 26.0f; p.wH0 = -4.0f; p.wS0 = 1.14f; p.wL0 = 1.04f; p.wC1 = 120.0f; p.wW1 = 40.0f; p.wH1 = -8.0f; p.wS1 = 0.86f; p.wL1 = 0.9f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = -2.0f; p.wS2 = 0.9f; p.wL2 = 0.9f; p.saturation = 1.18f; p.satShadows = 0.84f; p.satHighs = 0.94f; p.vibrance = 0.14f; p.density = 0.12f; p.highlightDesat = 0.32f; p.neutralProtect = 0.2f; break;
     case 58: // Signature Creative 8 - Ektachrome
-        p.sl_b = 1.03f; p.of_r = -0.01f; p.of_b = 0.016f; p.contrast = 1.26f; p.toe = 0.18f; p.shoulder = 0.2f; p.numWindows = 3; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = -6.0f; p.wS0 = 1.3f; p.wC1 = 10.0f; p.wW1 = 25.0f; p.wH1 = 0.0f; p.wS1 = 1.15f; p.wC2 = 120.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 1.1f; p.saturation = 1.25f; p.vibrance = 0.15f; p.density = 0.12f; p.highlightDesat = 0.1f; break;
+        p.m00 = 0.92f; p.m01 = 0.05f; p.m02 = 0.03f; p.m10 = 0.01f; p.m11 = 0.92f; p.m12 = 0.07f; p.m20 = 0.03f; p.m21 = 0.1f; p.m22 = 0.87f; p.gammaMid = 1.01f; p.contrast = 1.28f; p.toe = 0.36f; p.shoulder = 0.26f; p.sT_r = -0.01f; p.sT_b = 0.016f; p.hT_r = 0.006f; p.hT_b = 0.006f; p.numWindows = 4; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = -6.0f; p.wS0 = 1.24f; p.wL0 = 0.84f; p.wC1 = 6.0f; p.wW1 = 25.0f; p.wH1 = 0.0f; p.wS1 = 1.16f; p.wL1 = 0.9f; p.wC2 = 120.0f; p.wW2 = 40.0f; p.wH2 = 6.0f; p.wS2 = 1.06f; p.wL2 = 0.86f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.08f; p.wL3 = 1.02f; p.saturation = 1.26f; p.satShadows = 0.96f; p.satHighs = 0.96f; p.vibrance = 0.12f; p.density = 0.24f; p.highlightDesat = 0.14f; p.neutralProtect = 0.2f; break;
     case 59: // Signature Creative 9 - Cinestill 800T
-        p.sl_r = 1.06f; p.sl_b = 0.94f; p.of_r = -0.03f; p.of_b = 0.046f; p.contrast = 1.16f; p.lift = 0.008f; p.toe = 0.15f; p.shoulder = 0.3f; p.hT_r = 0.04f; p.hT_g = 0.012f; p.hT_b = -0.02f; p.numWindows = 2; p.wC0 = 15.0f; p.wW0 = 28.0f; p.wH0 = 0.0f; p.wS0 = 1.15f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -8.0f; p.wS1 = 1.0f; p.saturation = 1.02f; p.density = 0.12f; p.highlightDesat = 0.2f; break;
+        p.m00 = 0.91f; p.m01 = 0.05f; p.m02 = 0.04f; p.m10 = 0.01f; p.m11 = 0.91f; p.m12 = 0.08f; p.m20 = 0.02f; p.m21 = 0.15f; p.m22 = 0.83f; p.gammaMid = 1.01f; p.contrast = 1.24f; p.lift = 0.005f; p.toe = 0.32f; p.shoulder = 0.36f; p.sT_r = -0.018f; p.sT_g = 0.004f; p.sT_b = 0.026f; p.hT_r = 0.024f; p.hT_g = 0.006f; p.hT_b = -0.014f; p.numWindows = 4; p.wC0 = 14.0f; p.wW0 = 28.0f; p.wH0 = -2.0f; p.wS0 = 1.16f; p.wL0 = 0.96f; p.wC1 = 208.0f; p.wW1 = 42.0f; p.wH1 = -6.0f; p.wS1 = 1.12f; p.wL1 = 0.86f; p.wC2 = 118.0f; p.wW2 = 40.0f; p.wH2 = 8.0f; p.wS2 = 0.84f; p.wL2 = 0.84f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.1f; p.wL3 = 1.03f; p.saturation = 1.18f; p.satShadows = 0.94f; p.satHighs = 0.96f; p.vibrance = 0.04f; p.density = 0.22f; p.highlightDesat = 0.22f; p.neutralProtect = 0.12f; break;
     case 60: // Signature Creative 10 - Bleach Bypass Film
-        p.pw_r = 1.05f; p.pw_g = 1.05f; p.pw_b = 1.05f; p.contrast = 1.34f; p.toe = 0.25f; p.shoulder = 0.3f; p.numWindows = 1; p.wC0 = 25.0f; p.wW0 = 24.0f; p.wH0 = 0.0f; p.wS0 = 1.05f; p.saturation = 0.62f; p.satShadows = 0.5f; p.density = 0.2f; p.highlightDesat = 0.4f; break;
+        p.m00 = 0.9f; p.m01 = 0.06f; p.m02 = 0.04f; p.m10 = 0.04f; p.m11 = 0.9f; p.m12 = 0.06f; p.m20 = 0.03f; p.m21 = 0.08f; p.m22 = 0.89f; p.gammaMid = 1.03f; p.contrast = 1.38f; p.toe = 0.42f; p.shoulder = 0.34f; p.sT_r = -0.008f; p.sT_g = 0.002f; p.sT_b = 0.01f; p.hT_r = 0.006f; p.hT_g = 0.004f; p.hT_b = -0.002f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -3.0f; p.wS0 = 1.06f; p.wC1 = 120.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.75f; p.wL1 = 0.82f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.8f; p.wL2 = 0.84f; p.saturation = 0.72f; p.satShadows = 0.58f; p.satHighs = 0.86f; p.density = 0.32f; p.highlightDesat = 0.42f; p.neutralProtect = 0.22f; break;
     case 61: // Signature Creative 11 - Technicolor
-        p.sl_r = 1.04f; p.sl_g = 0.98f; p.contrast = 1.22f; p.toe = 0.15f; p.shoulder = 0.25f; p.numWindows = 4; p.wC0 = 0.0f; p.wW0 = 28.0f; p.wH0 = -4.0f; p.wS0 = 1.35f; p.wC1 = 185.0f; p.wW1 = 45.0f; p.wH1 = 0.0f; p.wS1 = 1.25f; p.wC2 = 60.0f; p.wW2 = 25.0f; p.wH2 = 0.0f; p.wS2 = 0.75f; p.wC3 = 120.0f; p.wW3 = 40.0f; p.wH3 = 20.0f; p.wS3 = 0.9f; p.saturation = 1.3f; p.vibrance = 0.1f; p.density = 0.2f; p.highlightDesat = 0.05f; break;
+        p.m00 = 0.92f; p.m01 = 0.04f; p.m02 = 0.04f; p.m10 = 0.02f; p.m11 = 0.88f; p.m12 = 0.1f; p.m20 = 0.03f; p.m21 = 0.17f; p.m22 = 0.8f; p.contrast = 1.26f; p.toe = 0.3f; p.shoulder = 0.3f; p.sT_r = -0.01f; p.sT_g = 0.004f; p.sT_b = 0.01f; p.hT_r = 0.014f; p.hT_g = 0.004f; p.hT_b = -0.008f; p.numWindows = 5; p.wC0 = 0.0f; p.wW0 = 28.0f; p.wH0 = -4.0f; p.wS0 = 1.26f; p.wL0 = 0.9f; p.wC1 = 185.0f; p.wW1 = 45.0f; p.wH1 = 0.0f; p.wS1 = 1.24f; p.wL1 = 0.88f; p.wC2 = 58.0f; p.wW2 = 25.0f; p.wH2 = -8.0f; p.wS2 = 0.86f; p.wL2 = 0.94f; p.wC3 = 120.0f; p.wW3 = 40.0f; p.wH3 = 16.0f; p.wS3 = 0.96f; p.wL3 = 0.84f; p.wC4 = 22.0f; p.wW4 = 24.0f; p.wH4 = -4.0f; p.wS4 = 1.08f; p.wL4 = 1.02f; p.saturation = 1.32f; p.satShadows = 0.98f; p.satHighs = 0.96f; p.vibrance = 0.1f; p.density = 0.28f; p.highlightDesat = 0.12f; p.neutralProtect = 0.16f; break;
     case 62: // Signature Creative 12 - Black & White Noir
-        p.pw_r = 1.05f; p.pw_b = 0.95f; p.contrast = 1.32f; p.toe = 0.25f; p.shoulder = 0.3f; p.mono = 1.0f; break;
+        p.m00 = 0.54f; p.m01 = 0.36f; p.m02 = 0.1f; p.m10 = 0.34f; p.m11 = 0.56f; p.m12 = 0.1f; p.m20 = 0.22f; p.m21 = 0.44f; p.m22 = 0.34f; p.gammaMid = 1.03f; p.contrast = 1.4f; p.toe = 0.42f; p.shoulder = 0.34f; p.sT_b = 0.006f; p.density = 0.2f; p.mono = 1.0f; p.neutralProtect = 0.0f; break;
     case 63: // Signature Creative 13 - Faded Print
-        p.sl_r = 1.05f; p.sl_g = 1.03f; p.sl_b = 0.94f; p.of_r = 0.008f; p.of_g = 0.01f; p.of_b = -0.004f; p.contrast = 0.94f; p.lift = 0.065f; p.gainWhite = 0.96f; p.shoulder = 0.45f; p.numWindows = 2; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = 8.0f; p.wS0 = 0.75f; p.wC1 = 120.0f; p.wW1 = 40.0f; p.wH1 = -10.0f; p.wS1 = 0.8f; p.saturation = 0.82f; p.satShadows = 0.7f; p.density = 0.1f; p.highlightDesat = 0.35f; break;
+        p.m00 = 0.93f; p.m01 = 0.06f; p.m02 = 0.01f; p.m10 = 0.04f; p.m11 = 0.9f; p.m12 = 0.06f; p.m20 = 0.03f; p.m21 = 0.12f; p.m22 = 0.85f; p.contrast = 1.06f; p.lift = 0.038f; p.gainWhite = 0.96f; p.toe = 0.04f; p.shoulder = 0.48f; p.sT_r = -0.006f; p.sT_g = 0.006f; p.sT_b = 0.002f; p.mT_r = 0.01f; p.mT_g = 0.005f; p.mT_b = -0.01f; p.hT_r = 0.014f; p.hT_g = 0.006f; p.hT_b = -0.012f; p.numWindows = 3; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = 6.0f; p.wS0 = 0.78f; p.wL0 = 0.9f; p.wC1 = 120.0f; p.wW1 = 40.0f; p.wH1 = -10.0f; p.wS1 = 0.82f; p.wL1 = 0.88f; p.wC2 = 22.0f; p.wW2 = 24.0f; p.wH2 = -3.0f; p.wS2 = 1.04f; p.wL2 = 1.02f; p.saturation = 0.98f; p.satShadows = 0.74f; p.satHighs = 0.92f; p.density = 0.18f; p.highlightDesat = 0.34f; p.neutralProtect = 0.14f; break;
     case 64: // Signature Creative 14 - Teal & Orange Blockbuster
-        p.sl_r = 1.1f; p.sl_g = 1.02f; p.sl_b = 0.9f; p.of_r = -0.055f; p.of_b = 0.065f; p.contrast = 1.26f; p.toe = 0.2f; p.shoulder = 0.3f; p.hT_r = 0.034f; p.hT_g = 0.016f; p.hT_b = -0.03f; p.numWindows = 3; p.wC0 = 28.0f; p.wW0 = 28.0f; p.wH0 = 4.0f; p.wS0 = 1.2f; p.wC1 = 195.0f; p.wW1 = 45.0f; p.wH1 = 0.0f; p.wS1 = 1.25f; p.wC2 = 120.0f; p.wW2 = 40.0f; p.wH2 = -15.0f; p.wS2 = 0.75f; p.saturation = 1.12f; p.vibrance = 0.1f; p.density = 0.15f; p.highlightDesat = 0.2f; break;
+        p.m00 = 0.9f; p.m01 = 0.07f; p.m02 = 0.03f; p.m10 = 0.01f; p.m11 = 0.9f; p.m12 = 0.09f; p.m20 = 0.01f; p.m21 = 0.17f; p.m22 = 0.82f; p.gammaMid = 1.01f; p.contrast = 1.28f; p.toe = 0.36f; p.shoulder = 0.36f; p.sT_r = -0.03f; p.sT_g = 0.01f; p.sT_b = 0.032f; p.mT_r = 0.004f; p.mT_b = -0.004f; p.hT_r = 0.024f; p.hT_g = 0.006f; p.hT_b = -0.018f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 28.0f; p.wH0 = -5.0f; p.wS0 = 1.2f; p.wL0 = 1.03f; p.wC1 = 195.0f; p.wW1 = 45.0f; p.wH1 = 0.0f; p.wS1 = 1.24f; p.wL1 = 0.84f; p.wC2 = 120.0f; p.wW2 = 40.0f; p.wH2 = -16.0f; p.wS2 = 0.78f; p.wL2 = 0.84f; p.saturation = 1.2f; p.satShadows = 0.98f; p.satHighs = 0.96f; p.vibrance = 0.08f; p.density = 0.26f; p.highlightDesat = 0.22f; p.neutralProtect = 0.1f; break;
     case 65: // Signature Creative 15 - Modern Streaming
-        p.sl_r = 1.02f; p.sl_b = 0.98f; p.of_r = -0.016f; p.of_b = 0.022f; p.contrast = 1.16f; p.lift = 0.006f; p.toe = 0.12f; p.shoulder = 0.35f; p.numWindows = 3; p.wC0 = 25.0f; p.wW0 = 24.0f; p.wH0 = 2.0f; p.wS0 = 1.04f; p.wC1 = 120.0f; p.wW1 = 40.0f; p.wH1 = -8.0f; p.wS1 = 0.85f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.95f; p.saturation = 0.96f; p.vibrance = 0.05f; p.density = 0.12f; p.highlightDesat = 0.35f; break;
+        p.m00 = 0.94f; p.m01 = 0.04f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.93f; p.m12 = 0.05f; p.m20 = 0.02f; p.m21 = 0.1f; p.m22 = 0.88f; p.contrast = 1.2f; p.lift = 0.003f; p.toe = 0.28f; p.shoulder = 0.4f; p.sT_r = -0.008f; p.sT_g = 0.002f; p.sT_b = 0.01f; p.hT_r = 0.01f; p.hT_g = 0.003f; p.hT_b = -0.006f; p.numWindows = 3; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -4.0f; p.wS0 = 1.08f; p.wL0 = 1.03f; p.wC1 = 120.0f; p.wW1 = 40.0f; p.wH1 = -6.0f; p.wS1 = 0.86f; p.wL1 = 0.88f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = -3.0f; p.wS2 = 0.96f; p.wL2 = 0.9f; p.saturation = 1.14f; p.satShadows = 0.94f; p.satHighs = 0.94f; p.vibrance = 0.06f; p.density = 0.18f; p.highlightDesat = 0.32f; p.neutralProtect = 0.26f; break;
+    default: break;
+    }
+    return p;
+}
+
+__DEVICE__ LookParams cp_movie_look(int index) {
+    LookParams p = cp_look_default();
+    switch (index) {
+    case 1: // 01 Oppenheimer (Vision3 70mm)
+        p.m00 = 0.91f; p.m01 = 0.07f; p.m02 = 0.02f; p.m10 = 0.03f; p.m11 = 0.9f; p.m12 = 0.07f; p.m20 = 0.02f; p.m21 = 0.13f; p.m22 = 0.85f; p.contrast = 1.24f; p.lift = 0.002f; p.toe = 0.34f; p.shoulder = 0.44f; p.sT_r = -0.012f; p.sT_g = 0.004f; p.sT_b = 0.016f; p.mT_r = 0.008f; p.mT_g = 0.002f; p.mT_b = -0.006f; p.hT_r = 0.018f; p.hT_g = 0.004f; p.hT_b = -0.012f; p.numWindows = 4; p.wC0 = 22.0f; p.wW0 = 24.0f; p.wH0 = -4.0f; p.wS0 = 1.12f; p.wL0 = 1.03f; p.wC1 = 4.0f; p.wW1 = 24.0f; p.wH1 = 2.0f; p.wS1 = 1.14f; p.wL1 = 0.9f; p.wC2 = 118.0f; p.wW2 = 42.0f; p.wH2 = 4.0f; p.wS2 = 0.86f; p.wL2 = 0.82f; p.wC3 = 218.0f; p.wW3 = 40.0f; p.wH3 = -6.0f; p.wS3 = 0.96f; p.wL3 = 0.86f; p.saturation = 1.16f; p.satShadows = 0.92f; p.satHighs = 0.9f; p.vibrance = 0.06f; p.density = 0.26f; p.highlightDesat = 0.3f; p.neutralProtect = 0.16f; break;
+    case 2: // 02 Dune (Arrakis Golden Amber)
+        p.m00 = 0.91f; p.m01 = 0.07f; p.m02 = 0.02f; p.m10 = 0.05f; p.m11 = 0.89f; p.m12 = 0.06f; p.m20 = 0.03f; p.m21 = 0.13f; p.m22 = 0.84f; p.gammaMid = 1.02f; p.contrast = 1.22f; p.lift = 0.004f; p.toe = 0.3f; p.shoulder = 0.46f; p.sT_r = 0.006f; p.sT_g = 0.002f; p.sT_b = -0.006f; p.mT_r = 0.016f; p.mT_g = 0.004f; p.mT_b = -0.014f; p.hT_r = 0.022f; p.hT_g = 0.006f; p.hT_b = -0.018f; p.numWindows = 4; p.wC0 = 40.0f; p.wW0 = 30.0f; p.wH0 = -10.0f; p.wS0 = 1.16f; p.wL0 = 0.94f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -34.0f; p.wS1 = 0.72f; p.wL1 = 0.84f; p.wC2 = 215.0f; p.wW2 = 40.0f; p.wH2 = 4.0f; p.wS2 = 0.68f; p.wL2 = 0.86f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.08f; p.wL3 = 1.02f; p.saturation = 1.08f; p.satShadows = 0.86f; p.satHighs = 0.88f; p.density = 0.26f; p.highlightDesat = 0.34f; p.neutralProtect = 0.12f; break;
+    case 3: // 03 Blade Runner 2049 (Neon Teal & Orange)
+        p.m00 = 0.89f; p.m01 = 0.07f; p.m02 = 0.04f; p.m10 = 0.01f; p.m11 = 0.89f; p.m12 = 0.1f; p.m20 = 0.01f; p.m21 = 0.18f; p.m22 = 0.81f; p.gammaMid = 1.01f; p.contrast = 1.3f; p.toe = 0.4f; p.shoulder = 0.36f; p.sT_r = -0.032f; p.sT_g = 0.01f; p.sT_b = 0.036f; p.mT_r = 0.006f; p.mT_b = -0.006f; p.hT_r = 0.028f; p.hT_g = 0.007f; p.hT_b = -0.022f; p.numWindows = 3; p.wC0 = 24.0f; p.wW0 = 28.0f; p.wH0 = -5.0f; p.wS0 = 1.22f; p.wL0 = 1.02f; p.wC1 = 194.0f; p.wW1 = 45.0f; p.wH1 = 0.0f; p.wS1 = 1.26f; p.wL1 = 0.84f; p.wC2 = 120.0f; p.wW2 = 40.0f; p.wH2 = -18.0f; p.wS2 = 0.72f; p.wL2 = 0.82f; p.saturation = 1.22f; p.satShadows = 0.98f; p.satHighs = 0.96f; p.vibrance = 0.1f; p.density = 0.26f; p.highlightDesat = 0.22f; p.neutralProtect = 0.08f; break;
+    case 4: // 04 The Matrix (Emerald Green Shadow)
+        p.m00 = 0.88f; p.m01 = 0.08f; p.m02 = 0.04f; p.m11 = 0.92f; p.m12 = 0.08f; p.m20 = 0.02f; p.m21 = 0.16f; p.m22 = 0.82f; p.gammaMid = 1.02f; p.contrast = 1.3f; p.toe = 0.38f; p.shoulder = 0.32f; p.sT_r = -0.026f; p.sT_g = 0.024f; p.sT_b = -0.012f; p.mT_r = -0.014f; p.mT_g = 0.018f; p.mT_b = -0.01f; p.hT_r = -0.006f; p.hT_g = 0.012f; p.hT_b = -0.008f; p.numWindows = 3; p.wC0 = 120.0f; p.wW0 = 50.0f; p.wH0 = 10.0f; p.wS0 = 1.26f; p.wL0 = 0.88f; p.wC1 = 20.0f; p.wW1 = 26.0f; p.wH1 = -8.0f; p.wS1 = 0.9f; p.wL1 = 0.98f; p.wC2 = 290.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.65f; p.wL2 = 0.86f; p.saturation = 1.04f; p.satShadows = 0.96f; p.satHighs = 0.88f; p.density = 0.24f; p.highlightDesat = 0.2f; p.neutralProtect = 0.08f; break;
+    case 5: // 05 The Batman (Dark Amber Noir)
+        p.m00 = 0.9f; p.m01 = 0.06f; p.m02 = 0.04f; p.m10 = 0.03f; p.m11 = 0.89f; p.m12 = 0.08f; p.m20 = 0.03f; p.m21 = 0.13f; p.m22 = 0.84f; p.gammaMid = 1.05f; p.contrast = 1.36f; p.toe = 0.44f; p.shoulder = 0.38f; p.sT_r = 0.012f; p.sT_g = 0.002f; p.sT_b = -0.014f; p.mT_r = 0.01f; p.mT_b = -0.01f; p.hT_r = 0.014f; p.hT_g = 0.002f; p.hT_b = -0.012f; p.numWindows = 3; p.wC0 = 26.0f; p.wW0 = 26.0f; p.wH0 = -4.0f; p.wS0 = 1.16f; p.wL0 = 0.96f; p.wC1 = 220.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.68f; p.wL1 = 0.82f; p.wC2 = 0.0f; p.wW2 = 24.0f; p.wH2 = 2.0f; p.wS2 = 1.2f; p.wL2 = 0.88f; p.saturation = 1.04f; p.satShadows = 0.74f; p.satHighs = 0.92f; p.density = 0.32f; p.highlightDesat = 0.34f; p.neutralProtect = 0.1f; break;
+    case 6: // 06 Joker (70s Gotham Olive Cyan)
+        p.m00 = 0.91f; p.m01 = 0.07f; p.m02 = 0.02f; p.m10 = 0.03f; p.m11 = 0.9f; p.m12 = 0.07f; p.m20 = 0.03f; p.m21 = 0.16f; p.m22 = 0.81f; p.gammaMid = 0.99f; p.contrast = 1.26f; p.lift = 0.006f; p.toe = 0.32f; p.shoulder = 0.36f; p.sT_r = -0.018f; p.sT_g = 0.014f; p.sT_b = 0.01f; p.mT_r = 0.006f; p.mT_g = 0.006f; p.mT_b = -0.01f; p.hT_r = 0.016f; p.hT_g = 0.006f; p.hT_b = -0.014f; p.numWindows = 4; p.wC0 = 52.0f; p.wW0 = 30.0f; p.wH0 = -12.0f; p.wS0 = 1.18f; p.wL0 = 0.9f; p.wC1 = 178.0f; p.wW1 = 45.0f; p.wH1 = -12.0f; p.wS1 = 1.14f; p.wL1 = 0.86f; p.wC2 = 115.0f; p.wW2 = 40.0f; p.wH2 = 6.0f; p.wS2 = 0.84f; p.wL2 = 0.84f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -6.0f; p.wS3 = 1.1f; p.wL3 = 1.02f; p.saturation = 1.14f; p.satShadows = 0.9f; p.satHighs = 0.92f; p.vibrance = 0.04f; p.density = 0.24f; p.highlightDesat = 0.28f; p.neutralProtect = 0.1f; break;
+    case 7: // 07 Top Gun: Maverick (Golden Hour Cobalt)
+        p.m00 = 0.92f; p.m01 = 0.06f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.91f; p.m12 = 0.07f; p.m20 = 0.01f; p.m21 = 0.12f; p.m22 = 0.87f; p.gammaMid = 0.99f; p.contrast = 1.26f; p.lift = 0.002f; p.toe = 0.3f; p.shoulder = 0.36f; p.sT_r = -0.014f; p.sT_g = 0.002f; p.sT_b = 0.018f; p.mT_r = 0.01f; p.mT_g = 0.003f; p.mT_b = -0.008f; p.hT_r = 0.022f; p.hT_g = 0.006f; p.hT_b = -0.016f; p.numWindows = 3; p.wC0 = 24.0f; p.wW0 = 26.0f; p.wH0 = -4.0f; p.wS0 = 1.18f; p.wL0 = 1.03f; p.wC1 = 215.0f; p.wW1 = 40.0f; p.wH1 = -4.0f; p.wS1 = 1.24f; p.wL1 = 0.86f; p.wC2 = 120.0f; p.wW2 = 40.0f; p.wH2 = -12.0f; p.wS2 = 0.84f; p.wL2 = 0.84f; p.saturation = 1.24f; p.satShadows = 0.98f; p.satHighs = 0.98f; p.vibrance = 0.12f; p.density = 0.2f; p.highlightDesat = 0.2f; p.neutralProtect = 0.14f; break;
+    case 8: // 08 Mad Max: Fury Road (Turquoise & Sand)
+        p.m00 = 0.89f; p.m01 = 0.08f; p.m02 = 0.03f; p.m10 = 0.02f; p.m11 = 0.89f; p.m12 = 0.09f; p.m20 = 0.01f; p.m21 = 0.18f; p.m22 = 0.81f; p.gammaMid = 0.99f; p.contrast = 1.32f; p.toe = 0.38f; p.shoulder = 0.3f; p.sT_r = -0.036f; p.sT_g = 0.012f; p.sT_b = 0.038f; p.hT_r = 0.03f; p.hT_g = 0.008f; p.hT_b = -0.024f; p.numWindows = 3; p.wC0 = 26.0f; p.wW0 = 28.0f; p.wH0 = -5.0f; p.wS0 = 1.3f; p.wC1 = 192.0f; p.wW1 = 45.0f; p.wH1 = 0.0f; p.wS1 = 1.34f; p.wL1 = 0.86f; p.wC2 = 120.0f; p.wW2 = 40.0f; p.wH2 = -20.0f; p.wS2 = 0.72f; p.wL2 = 0.82f; p.saturation = 1.34f; p.satHighs = 1.02f; p.vibrance = 0.14f; p.density = 0.26f; p.highlightDesat = 0.16f; p.neutralProtect = 0.08f; break;
+    case 9: // 09 The Godfather (Prince of Darkness)
+        p.m00 = 0.92f; p.m01 = 0.06f; p.m02 = 0.02f; p.m10 = 0.05f; p.m11 = 0.89f; p.m12 = 0.06f; p.m20 = 0.03f; p.m21 = 0.13f; p.m22 = 0.84f; p.gammaMid = 1.04f; p.contrast = 1.24f; p.lift = 0.004f; p.toe = 0.36f; p.shoulder = 0.42f; p.sT_r = 0.014f; p.sT_g = 0.004f; p.sT_b = -0.014f; p.mT_r = 0.014f; p.mT_g = 0.004f; p.mT_b = -0.014f; p.hT_r = 0.018f; p.hT_g = 0.006f; p.hT_b = -0.016f; p.numWindows = 4; p.wC0 = 32.0f; p.wW0 = 28.0f; p.wH0 = -8.0f; p.wS0 = 1.16f; p.wL0 = 0.96f; p.wC1 = 115.0f; p.wW1 = 45.0f; p.wH1 = -28.0f; p.wS1 = 0.72f; p.wL1 = 0.82f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.64f; p.wL2 = 0.84f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -5.0f; p.wS3 = 1.12f; p.wL3 = 1.02f; p.saturation = 1.1f; p.satShadows = 0.84f; p.satHighs = 0.9f; p.density = 0.28f; p.highlightDesat = 0.32f; p.neutralProtect = 0.12f; break;
+    case 10: // 10 Grand Budapest Hotel (Pastel Symphony)
+        p.m00 = 0.94f; p.m01 = 0.04f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.92f; p.m12 = 0.06f; p.m20 = 0.03f; p.m21 = 0.1f; p.m22 = 0.87f; p.gammaMid = 0.95f; p.contrast = 1.1f; p.lift = 0.024f; p.toe = 0.06f; p.shoulder = 0.46f; p.sT_r = 0.006f; p.sT_g = 0.002f; p.sT_b = 0.006f; p.mT_r = 0.008f; p.mT_g = 0.002f; p.mT_b = 0.002f; p.hT_r = 0.012f; p.hT_g = 0.004f; p.hT_b = -0.006f; p.numWindows = 4; p.wC0 = 350.0f; p.wW0 = 30.0f; p.wH0 = -4.0f; p.wS0 = 1.22f; p.wL0 = 0.94f; p.wC1 = 48.0f; p.wW1 = 28.0f; p.wH1 = -8.0f; p.wS1 = 1.16f; p.wL1 = 0.94f; p.wC2 = 120.0f; p.wW2 = 40.0f; p.wH2 = 2.0f; p.wS2 = 0.88f; p.wL2 = 0.9f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -3.0f; p.wS3 = 1.1f; p.wL3 = 1.04f; p.saturation = 1.18f; p.satShadows = 0.82f; p.satHighs = 0.96f; p.vibrance = 0.12f; p.density = 0.1f; p.highlightDesat = 0.3f; p.neutralProtect = 0.16f; break;
+    case 11: // 11 Fight Club (Acid Grimy Shadow)
+        p.m00 = 0.91f; p.m01 = 0.06f; p.m02 = 0.03f; p.m10 = 0.01f; p.m11 = 0.91f; p.m12 = 0.08f; p.m20 = 0.02f; p.m21 = 0.15f; p.m22 = 0.83f; p.gammaMid = 1.02f; p.contrast = 1.28f; p.toe = 0.36f; p.shoulder = 0.34f; p.sT_r = -0.02f; p.sT_g = 0.016f; p.sT_b = 0.006f; p.mT_r = -0.006f; p.mT_g = 0.008f; p.mT_b = -0.004f; p.hT_r = 0.006f; p.hT_g = 0.004f; p.hT_b = -0.004f; p.numWindows = 3; p.wC0 = 140.0f; p.wW0 = 45.0f; p.wH0 = 10.0f; p.wS0 = 1.18f; p.wL0 = 0.84f; p.wC1 = 205.0f; p.wW1 = 40.0f; p.wH1 = -10.0f; p.wS1 = 1.08f; p.wL1 = 0.86f; p.wC2 = 28.0f; p.wW2 = 26.0f; p.wH2 = -4.0f; p.wS2 = 0.96f; p.wL2 = 0.98f; p.satShadows = 0.82f; p.satHighs = 0.88f; p.density = 0.28f; p.highlightDesat = 0.3f; p.neutralProtect = 0.1f; break;
+    case 12: // 12 La La Land (Technicolor Romance)
+        p.m00 = 0.92f; p.m01 = 0.04f; p.m02 = 0.04f; p.m10 = 0.02f; p.m11 = 0.9f; p.m12 = 0.08f; p.m20 = 0.02f; p.m21 = 0.14f; p.m22 = 0.84f; p.gammaMid = 0.99f; p.contrast = 1.24f; p.lift = 0.002f; p.toe = 0.28f; p.shoulder = 0.36f; p.sT_r = -0.016f; p.sT_g = 0.002f; p.sT_b = 0.022f; p.hT_r = 0.014f; p.hT_g = 0.003f; p.hT_b = -0.008f; p.numWindows = 4; p.wC0 = 220.0f; p.wW0 = 40.0f; p.wH0 = -5.0f; p.wS0 = 1.28f; p.wL0 = 0.88f; p.wC1 = 46.0f; p.wW1 = 30.0f; p.wH1 = -8.0f; p.wS1 = 1.22f; p.wL1 = 0.94f; p.wC2 = 330.0f; p.wW2 = 35.0f; p.wH2 = 4.0f; p.wS2 = 1.24f; p.wL2 = 0.92f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.12f; p.wL3 = 1.03f; p.saturation = 1.28f; p.satShadows = 0.98f; p.vibrance = 0.14f; p.density = 0.22f; p.highlightDesat = 0.18f; p.neutralProtect = 0.16f; break;
+    case 13: // 13 Interstellar (Cosmic 65mm Film)
+        p.m00 = 0.92f; p.m01 = 0.05f; p.m02 = 0.03f; p.m10 = 0.02f; p.m11 = 0.91f; p.m12 = 0.07f; p.m20 = 0.02f; p.m21 = 0.12f; p.m22 = 0.86f; p.gammaMid = 1.01f; p.contrast = 1.22f; p.lift = 0.003f; p.toe = 0.3f; p.shoulder = 0.4f; p.sT_r = -0.016f; p.sT_g = 0.002f; p.sT_b = 0.02f; p.hT_r = 0.012f; p.hT_g = 0.003f; p.hT_b = -0.008f; p.numWindows = 4; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = -2.0f; p.wS0 = 1.14f; p.wL0 = 0.86f; p.wC1 = 30.0f; p.wW1 = 26.0f; p.wH1 = -4.0f; p.wS1 = 1.08f; p.wC2 = 120.0f; p.wW2 = 40.0f; p.wH2 = -10.0f; p.wS2 = 0.86f; p.wL2 = 0.84f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.08f; p.wL3 = 1.03f; p.saturation = 1.12f; p.satShadows = 0.92f; p.satHighs = 0.92f; p.vibrance = 0.04f; p.density = 0.2f; p.highlightDesat = 0.28f; p.neutralProtect = 0.16f; break;
+    case 14: // 14 Amelie (Paris Warm Green)
+        p.m00 = 0.92f; p.m01 = 0.06f; p.m02 = 0.02f; p.m10 = 0.04f; p.m11 = 0.9f; p.m12 = 0.06f; p.m20 = 0.03f; p.m21 = 0.13f; p.m22 = 0.84f; p.gammaMid = 0.98f; p.contrast = 1.2f; p.lift = 0.004f; p.toe = 0.26f; p.shoulder = 0.36f; p.sT_r = -0.006f; p.sT_g = 0.012f; p.sT_b = -0.014f; p.mT_r = 0.012f; p.mT_g = 0.008f; p.mT_b = -0.016f; p.hT_r = 0.018f; p.hT_g = 0.006f; p.hT_b = -0.016f; p.numWindows = 4; p.wC0 = 90.0f; p.wW0 = 45.0f; p.wH0 = -22.0f; p.wS0 = 1.22f; p.wL0 = 0.86f; p.wC1 = 44.0f; p.wW1 = 30.0f; p.wH1 = -10.0f; p.wS1 = 1.2f; p.wL1 = 0.94f; p.wC2 = 220.0f; p.wW2 = 40.0f; p.wH2 = 0.0f; p.wS2 = 0.72f; p.wL2 = 0.86f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.14f; p.wL3 = 1.03f; p.saturation = 1.22f; p.satShadows = 0.96f; p.satHighs = 0.96f; p.vibrance = 0.1f; p.density = 0.22f; p.highlightDesat = 0.24f; p.neutralProtect = 0.12f; break;
+    case 15: // 15 Drive (LA Neon Night)
+        p.m00 = 0.9f; p.m01 = 0.05f; p.m02 = 0.05f; p.m10 = 0.01f; p.m11 = 0.9f; p.m12 = 0.09f; p.m20 = 0.02f; p.m21 = 0.14f; p.m22 = 0.84f; p.gammaMid = 1.01f; p.contrast = 1.3f; p.toe = 0.38f; p.shoulder = 0.32f; p.sT_r = -0.024f; p.sT_g = -0.004f; p.sT_b = 0.034f; p.hT_r = 0.02f; p.hT_g = 0.002f; p.hT_b = -0.012f; p.numWindows = 4; p.wC0 = 215.0f; p.wW0 = 40.0f; p.wH0 = -6.0f; p.wS0 = 1.26f; p.wL0 = 0.86f; p.wC1 = 325.0f; p.wW1 = 35.0f; p.wH1 = 4.0f; p.wS1 = 1.28f; p.wL1 = 0.9f; p.wC2 = 45.0f; p.wW2 = 30.0f; p.wH2 = -8.0f; p.wS2 = 1.14f; p.wL2 = 0.94f; p.wC3 = 22.0f; p.wW3 = 24.0f; p.wH3 = -4.0f; p.wS3 = 1.1f; p.wL3 = 1.02f; p.saturation = 1.22f; p.satShadows = 0.98f; p.satHighs = 0.96f; p.vibrance = 0.08f; p.density = 0.26f; p.highlightDesat = 0.24f; p.neutralProtect = 0.1f; break;
+    case 16: // 16 Euphoria (Ektachrome Glow)
+        p.m00 = 0.91f; p.m01 = 0.04f; p.m02 = 0.05f; p.m10 = 0.01f; p.m11 = 0.9f; p.m12 = 0.09f; p.m20 = 0.03f; p.m21 = 0.11f; p.m22 = 0.86f; p.contrast = 1.28f; p.toe = 0.34f; p.shoulder = 0.32f; p.sT_r = -0.02f; p.sT_g = -0.004f; p.sT_b = 0.028f; p.hT_r = 0.012f; p.hT_b = 0.016f; p.numWindows = 3; p.wC0 = 205.0f; p.wW0 = 45.0f; p.wH0 = -2.0f; p.wS0 = 1.28f; p.wL0 = 0.88f; p.wC1 = 315.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 1.28f; p.wL1 = 0.9f; p.wC2 = 24.0f; p.wW2 = 26.0f; p.wH2 = -4.0f; p.wS2 = 1.14f; p.wL2 = 1.02f; p.saturation = 1.3f; p.satShadows = 0.98f; p.satHighs = 1.02f; p.vibrance = 0.14f; p.density = 0.24f; p.highlightDesat = 0.16f; p.neutralProtect = 0.12f; break;
     default: break;
     }
     return p;
@@ -653,31 +808,31 @@ __DEVICE__ LookParams cp_finishing_look(int index) {
     LookParams p = cp_look_default();
     switch (index) {
     case 1: // 01 Hollywood Glow
-        p.gammaMid = 0.95f; p.contrast = 0.98f; p.lift = 0.012f; p.shoulder = 0.4f; p.hT_r = 0.03f; p.hT_g = 0.016f; p.hT_b = -0.006f; p.saturation = 0.97f; p.highlightDesat = 0.35f; break;
+        p.m00 = 0.96f; p.m01 = 0.03f; p.m02 = 0.01f; p.m10 = 0.02f; p.m11 = 0.95f; p.m12 = 0.03f; p.m20 = 0.02f; p.m21 = 0.06f; p.m22 = 0.92f; p.gammaMid = 0.97f; p.contrast = 0.98f; p.lift = 0.01f; p.shoulder = 0.42f; p.hT_r = 0.026f; p.hT_g = 0.012f; p.hT_b = -0.012f; p.saturation = 0.97f; p.highlightDesat = 0.34f; break;
     case 2: // 02 Gold Mist
-        p.sl_r = 1.04f; p.sl_g = 1.01f; p.sl_b = 0.95f; p.contrast = 0.97f; p.lift = 0.018f; p.mT_r = 0.026f; p.mT_g = 0.014f; p.mT_b = -0.012f; p.saturation = 0.95f; p.highlightDesat = 0.25f; break;
+        p.m00 = 0.95f; p.m01 = 0.04f; p.m02 = 0.01f; p.m10 = 0.03f; p.m11 = 0.93f; p.m12 = 0.04f; p.m20 = 0.02f; p.m21 = 0.08f; p.m22 = 0.9f; p.contrast = 0.98f; p.lift = 0.014f; p.mT_r = 0.022f; p.mT_g = 0.008f; p.mT_b = -0.016f; p.hT_r = 0.016f; p.hT_g = 0.006f; p.hT_b = -0.012f; p.saturation = 0.96f; p.highlightDesat = 0.26f; break;
     case 3: // 03 Deep Teal & Orange
-        p.sl_r = 1.06f; p.sl_g = 1.01f; p.sl_b = 0.94f; p.of_r = -0.035f; p.of_b = 0.045f; p.contrast = 1.12f; p.pivot = 0.43f; p.toe = 0.1f; p.numWindows = 2; p.wC0 = 28.0f; p.wW0 = 25.0f; p.wH0 = 0.0f; p.wS0 = 1.15f; p.wC1 = 200.0f; p.wW1 = 50.0f; p.wH1 = 0.0f; p.wS1 = 1.15f; break;
+        p.m00 = 0.93f; p.m01 = 0.05f; p.m02 = 0.02f; p.m10 = 0.01f; p.m11 = 0.93f; p.m12 = 0.06f; p.m20 = 0.01f; p.m21 = 0.12f; p.m22 = 0.87f; p.contrast = 1.1f; p.toe = 0.14f; p.sT_r = -0.022f; p.sT_g = 0.008f; p.sT_b = 0.024f; p.hT_r = 0.02f; p.hT_g = 0.005f; p.hT_b = -0.016f; p.numWindows = 2; p.wC0 = 26.0f; p.wW0 = 26.0f; p.wH0 = -4.0f; p.wS0 = 1.12f; p.wL0 = 1.02f; p.wC1 = 200.0f; p.wW1 = 50.0f; p.wH1 = 0.0f; p.wS1 = 1.14f; p.wL1 = 0.9f; p.density = 0.1f; p.neutralProtect = 0.14f; break;
     case 4: // 04 Vintage Print Kodak 2383
-        p.sl_r = 1.03f; p.sl_b = 0.97f; p.of_r = -0.012f; p.of_b = 0.018f; p.contrast = 1.22f; p.pivot = 0.42f; p.toe = 0.25f; p.shoulder = 0.3f; p.numWindows = 1; p.wC0 = 120.0f; p.wW0 = 40.0f; p.wH0 = -8.0f; p.wS0 = 0.88f; p.saturation = 1.06f; p.density = 0.25f; p.highlightDesat = 0.3f; break;
+        p.m00 = 0.94f; p.m01 = 0.04f; p.m02 = 0.02f; p.m10 = 0.02f; p.m11 = 0.94f; p.m12 = 0.04f; p.m20 = 0.02f; p.m21 = 0.1f; p.m22 = 0.88f; p.contrast = 1.14f; p.pivot = 0.43f; p.toe = 0.24f; p.shoulder = 0.34f; p.sT_r = -0.012f; p.sT_g = 0.003f; p.sT_b = 0.016f; p.hT_r = 0.012f; p.hT_g = 0.003f; p.hT_b = -0.008f; p.numWindows = 1; p.wC0 = 120.0f; p.wW0 = 40.0f; p.wH0 = 6.0f; p.wS0 = 0.92f; p.wL0 = 0.88f; p.saturation = 1.06f; p.density = 0.2f; p.highlightDesat = 0.28f; p.neutralProtect = 0.18f; break;
     case 5: // 05 Pastel Dream
-        p.gammaMid = 0.92f; p.contrast = 0.88f; p.lift = 0.035f; p.shoulder = 0.2f; p.hT_r = 0.008f; p.hT_g = 0.006f; p.hT_b = 0.01f; p.saturation = 0.8f; p.satShadows = 0.7f; p.highlightDesat = 0.4f; break;
+        p.gammaMid = 0.95f; p.contrast = 0.9f; p.lift = 0.026f; p.shoulder = 0.26f; p.hT_r = 0.008f; p.hT_g = 0.004f; p.hT_b = 0.01f; p.saturation = 0.84f; p.satShadows = 0.72f; p.highlightDesat = 0.38f; p.neutralProtect = 0.2f; break;
     case 6: // 06 Fuji Film Stock 3510
-        p.of_r = -0.004f; p.of_g = 0.01f; p.of_b = 0.02f; p.contrast = 1.1f; p.pivot = 0.43f; p.mT_g = 0.008f; p.numWindows = 1; p.wC0 = 120.0f; p.wW0 = 40.0f; p.wH0 = 5.0f; p.wS0 = 1.05f; p.saturation = 1.02f; p.density = 0.1f; p.highlightDesat = 0.15f; break;
+        p.m00 = 0.95f; p.m01 = 0.03f; p.m02 = 0.02f; p.m10 = 0.01f; p.m11 = 0.93f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.12f; p.m22 = 0.86f; p.contrast = 1.08f; p.sT_r = -0.008f; p.sT_g = 0.008f; p.sT_b = 0.014f; p.mT_g = 0.005f; p.mT_b = -0.002f; p.numWindows = 1; p.wC0 = 120.0f; p.wW0 = 40.0f; p.wH0 = 8.0f; p.wS0 = 1.05f; p.wL0 = 0.88f; p.saturation = 1.04f; p.density = 0.14f; p.highlightDesat = 0.18f; p.neutralProtect = 0.18f; break;
     case 7: // 07 Silverscreen Mono
-        p.contrast = 1.2f; p.pivot = 0.45f; p.toe = 0.1f; p.shoulder = 0.2f; p.mono = 1.0f; break;
+        p.contrast = 1.18f; p.pivot = 0.44f; p.toe = 0.16f; p.shoulder = 0.24f; p.mono = 1.0f; p.neutralProtect = 0.0f; break;
     case 8: // 08 High Fashion Editorial
-        p.of_b = 0.006f; p.contrast = 1.3f; p.pivot = 0.45f; p.numWindows = 1; p.wC0 = 25.0f; p.wW0 = 25.0f; p.wH0 = 0.0f; p.wS0 = 0.95f; p.saturation = 1.15f; p.vibrance = 0.15f; p.highlightDesat = 0.1f; break;
+        p.contrast = 1.22f; p.pivot = 0.445f; p.sT_r = -0.006f; p.sT_b = 0.008f; p.numWindows = 1; p.wC0 = 24.0f; p.wW0 = 25.0f; p.wH0 = -2.0f; p.wS0 = 0.96f; p.wL0 = 1.02f; p.saturation = 1.12f; p.vibrance = 0.14f; p.density = 0.14f; p.highlightDesat = 0.12f; p.neutralProtect = 0.4f; break;
     case 9: // 09 Nordic Cold Grade
-        p.sl_r = 0.97f; p.sl_b = 1.05f; p.of_r = -0.02f; p.of_b = 0.035f; p.contrast = 1.05f; p.lift = 0.008f; p.saturation = 0.82f; p.satShadows = 0.8f; p.highlightDesat = 0.15f; break;
+        p.m00 = 0.94f; p.m01 = 0.03f; p.m02 = 0.03f; p.m10 = 0.01f; p.m11 = 0.93f; p.m12 = 0.06f; p.m20 = 0.02f; p.m21 = 0.1f; p.m22 = 0.88f; p.contrast = 1.06f; p.lift = 0.006f; p.sT_r = -0.018f; p.sT_g = 0.002f; p.sT_b = 0.026f; p.mT_r = -0.008f; p.mT_b = 0.012f; p.saturation = 0.84f; p.satShadows = 0.82f; p.highlightDesat = 0.18f; p.neutralProtect = 0.14f; break;
     case 10: // 10 Desert Sun Warmth
-        p.sl_r = 1.06f; p.sl_g = 1.02f; p.sl_b = 0.92f; p.contrast = 1.05f; p.mT_r = 0.02f; p.mT_g = 0.008f; p.mT_b = -0.014f; p.numWindows = 2; p.wC0 = 50.0f; p.wW0 = 30.0f; p.wH0 = 0.0f; p.wS0 = 1.1f; p.wC1 = 220.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.8f; p.density = 0.05f; break;
+        p.m00 = 0.95f; p.m01 = 0.04f; p.m02 = 0.01f; p.m10 = 0.03f; p.m11 = 0.92f; p.m12 = 0.05f; p.m20 = 0.02f; p.m21 = 0.09f; p.m22 = 0.89f; p.contrast = 1.06f; p.mT_r = 0.018f; p.mT_g = 0.004f; p.mT_b = -0.016f; p.hT_r = 0.016f; p.hT_g = 0.004f; p.hT_b = -0.014f; p.numWindows = 2; p.wC0 = 50.0f; p.wW0 = 30.0f; p.wH0 = -8.0f; p.wS0 = 1.06f; p.wL0 = 0.94f; p.wC1 = 220.0f; p.wW1 = 40.0f; p.wH1 = 0.0f; p.wS1 = 0.82f; p.wL1 = 0.9f; p.saturation = 1.02f; p.density = 0.1f; p.neutralProtect = 0.18f; break;
     case 11: // 11 Moody Shadow Balance
-        p.of_r = -0.008f; p.of_b = 0.01f; p.gammaMid = 1.06f; p.contrast = 1.12f; p.pivot = 0.5f; p.toe = 0.25f; p.shoulder = 0.2f; p.saturation = 0.9f; p.highlightDesat = 0.2f; break;
+        p.gammaMid = 1.04f; p.contrast = 1.12f; p.pivot = 0.48f; p.toe = 0.26f; p.shoulder = 0.24f; p.sT_r = -0.008f; p.sT_g = 0.002f; p.sT_b = 0.01f; p.saturation = 0.9f; p.density = 0.14f; p.highlightDesat = 0.22f; p.neutralProtect = 0.22f; break;
     case 12: // 12 Clean Commercial Pop
-        p.contrast = 1.14f; p.pivot = 0.44f; p.gainWhite = 1.02f; p.saturation = 1.2f; p.vibrance = 0.2f; p.highlightDesat = 0.1f; break;
+        p.contrast = 1.12f; p.pivot = 0.44f; p.gainWhite = 1.01f; p.saturation = 1.16f; p.vibrance = 0.16f; p.density = 0.1f; p.highlightDesat = 0.1f; p.neutralProtect = 0.55f; break;
     case 13: // 13 Cinematic Soft Rolloff
-        p.contrast = 1.02f; p.lift = 0.005f; p.shoulder = 0.6f; p.saturation = 0.98f; p.satHighs = 0.85f; p.highlightDesat = 0.45f; break;
+        p.contrast = 1.02f; p.lift = 0.005f; p.shoulder = 0.6f; p.saturation = 0.98f; p.satHighs = 0.86f; p.highlightDesat = 0.44f; break;
     default: break;
     }
     return p;
@@ -688,7 +843,7 @@ __DEVICE__ LookParams cp_finishing_look(int index) {
 // Grading modules
 // -----------------------------------------------------------------------------
 __DEVICE__ float3 cp_basic(float3 in, float exposure, float temperature, float tint, float saturation, float contrast,
-                           float highlights, float fade, float richness, float bleach, float intensity) {
+                           float highlights, float shadows, float midtones, float fade, float richness, float bleach, float intensity) {
     float3 c = cp_clamp3(in);
     int doExp = _fabs(exposure) > 1e-4f;
     int doWB = (_fabs(temperature) > 1e-4f) || (_fabs(tint) > 1e-4f);
@@ -697,9 +852,9 @@ __DEVICE__ float3 cp_basic(float3 in, float exposure, float temperature, float t
         if (doExp) { float gain = cp_pow2(exposure); lr *= gain; lg *= gain; lb *= gain; }
         if (doWB) {
             float t = temperature / 100.0f, q = tint / 100.0f;
-            float rG = _fmaxf(0.05f, 1.0f + 0.30f * t) * _fmaxf(0.05f, 1.0f - 0.12f * q);
-            float gG = _fmaxf(0.05f, 1.0f + 0.25f * q);
-            float bG = _fmaxf(0.05f, 1.0f - 0.30f * t) * _fmaxf(0.05f, 1.0f - 0.12f * q);
+            float rG = _expf(0.28f * t - 0.12f * q);
+            float gG = _expf(-0.03f * t - 0.02f * t * t + 0.25f * q);
+            float bG = _expf(-0.34f * t - 0.12f * q);
             float norm = 1.0f / (0.2126f * rG + 0.7152f * gG + 0.0722f * bG);
             lr *= rG * norm; lg *= gG * norm; lb *= bG * norm;
         }
@@ -708,11 +863,26 @@ __DEVICE__ float3 cp_basic(float3 in, float exposure, float temperature, float t
     if (_fabs(contrast - 1.0f) > 1e-4f) {
         c = make_float3(cp_scurve(c.x, contrast, 0.435f), cp_scurve(c.y, contrast, 0.435f), cp_scurve(c.z, contrast, 0.435f));
     }
+    if (_fabs(shadows) > 1e-4f) {
+        float s = cp_clamp(shadows / 100.0f, -1.0f, 1.0f) * 0.65f;
+        c = make_float3(cp_clamp01(c.x + s * c.x * (1.0f - c.x) * (1.0f - c.x)),
+                        cp_clamp01(c.y + s * c.y * (1.0f - c.y) * (1.0f - c.y)),
+                        cp_clamp01(c.z + s * c.z * (1.0f - c.z) * (1.0f - c.z)));
+    }
+    if (_fabs(midtones) > 1e-4f) {
+        float m = cp_clamp(midtones / 100.0f, -1.0f, 1.0f) * 0.38f;
+        c = make_float3(cp_clamp01(c.x + m * c.x * (1.0f - c.x)),
+                        cp_clamp01(c.y + m * c.y * (1.0f - c.y)),
+                        cp_clamp01(c.z + m * c.z * (1.0f - c.z)));
+    }
     if (_fabs(highlights) > 1e-4f) {
-        float h = highlights / 100.0f;
-        float w = cp_smoothstep(0.35f, 1.0f, cp_luma(c));
-        float k = _fmaxf(0.0f, 1.0f + 0.45f * h * w);
-        c = cp_clamp3(make_float3(c.x * k, c.y * k, c.z * k));
+        float h = cp_clamp(highlights / 100.0f, -1.0f, 1.0f);
+        float y = cp_clamp01(cp_luma(c));
+        if (y > 1e-6f) {
+            float ny = cp_clamp01(y + h * 0.22f * y * y * (1.5f - 0.5f * y));
+            float k = ny / y;
+            c = cp_clamp3(make_float3(c.x * k, c.y * k, c.z * k));
+        }
     }
     if (fade > 1e-4f) {
         float lift = (fade / 100.0f) * 0.15f;
@@ -758,21 +928,32 @@ __DEVICE__ float3 cp_bw_point(float3 in, float blackPoint, float whitePoint, int
     return cp_clamp3(cp_lerp3(in, c, mix));
 }
 
-__DEVICE__ float3 cp_split_tone(float3 in, float highHue, float highSat, float shadowHue, float shadowSat, float balance, float intensity) {
+__DEVICE__ float3 cp_split_tone(float3 in, float highHue, float highSat, float shadowHue, float shadowSat,
+                                float balance, float intensity, float midHue, float midSat, float filmDensity) {
     float y = cp_clamp01(cp_luma(in));
     float pivot = cp_clamp(0.5f + (balance / 100.0f) * 0.35f, 0.1f, 0.9f);
     float ws = cp_pow(_fmaxf(0.0f, (pivot - y) / pivot), 1.5f);
     float wh = cp_pow(_fmaxf(0.0f, (y - pivot) / (1.0f - pivot)), 1.5f);
+    float md = cp_clamp((y - pivot) / 0.45f, -1.0f, 1.0f);
+    float wm = 0.5f * (1.0f + _cosf(3.14159265f * md));
     ws *= 0.35f + 0.65f * cp_smoothstep(0.0f, 0.12f, y);
     wh *= 1.0f - 0.6f * cp_smoothstep(0.9f, 1.0f, y);
     float3 hc = cp_hsv2rgb(highHue, 1.0f, 1.0f);
     float3 sc = cp_hsv2rgb(shadowHue, 1.0f, 1.0f);
-    float hy = cp_luma(hc), sy = cp_luma(sc);
+    float3 mc = cp_hsv2rgb(midHue, 1.0f, 1.0f);
+    float hy = cp_luma(hc), sy = cp_luma(sc), my = cp_luma(mc);
     float aH = wh * (highSat / 100.0f) * 0.35f;
     float aS = ws * (shadowSat / 100.0f) * 0.35f;
-    float3 c = make_float3(in.x + aH * (hc.x - hy) + aS * (sc.x - sy),
-                           in.y + aH * (hc.y - hy) + aS * (sc.y - sy),
-                           in.z + aH * (hc.z - hy) + aS * (sc.z - sy));
+    float aM = wm * (midSat / 100.0f) * 0.28f;
+    float3 c = cp_clamp3(make_float3(in.x + aH * (hc.x - hy) + aS * (sc.x - sy) + aM * (mc.x - my),
+                                     in.y + aH * (hc.y - hy) + aS * (sc.y - sy) + aM * (mc.y - my),
+                                     in.z + aH * (hc.z - hy) + aS * (sc.z - sy) + aM * (mc.z - my)));
+    if (filmDensity > 1e-4f) {
+        float3 hsv = cp_rgb2hsv(c);
+        float fd = cp_clamp01(filmDensity / 100.0f) * 0.45f * hsv.y * (0.35f + 0.65f * hsv.z);
+        float k = 1.0f - fd;
+        c = make_float3(c.x * k, c.y * k, c.z * k);
+    }
     float mix = cp_clamp01(intensity / 100.0f);
     return cp_clamp3(cp_lerp3(in, c, mix));
 }
@@ -892,7 +1073,7 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
 
     // 2. Basic adjustments
     if (p_basic_enable && p_basic_intensity > 1e-3f) {
-        rgb = cp_basic(rgb, p_exposure, p_temp, p_tint, p_saturation, p_contrast, p_highlights, p_fade, p_colour_richness, p_bleach_bypass, p_basic_intensity);
+        rgb = cp_basic(rgb, p_exposure, p_temp, p_tint, p_saturation, p_contrast, p_highlights, p_shadows, p_midtones, p_fade, p_colour_richness, p_bleach_bypass, p_basic_intensity);
     }
 
     // 3. Black & white point
@@ -900,7 +1081,40 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         rgb = cp_bw_point(rgb, p_black_point, p_white_point, p_color_mode, p_bw_intensity);
     }
 
-    // 4. Creative look (up to 200% extrapolates)
+    // 4a. Movie reference grade (calibrated with highlight rolloff & skin protection)
+    if (p_movie_enable && p_movie_ref > 0 && p_movie_intensity > 1e-3f) {
+        float3 mov = cp_apply_look(rgb, cp_movie_look(p_movie_ref));
+        if (_fabs(p_movie_warmth) > 1e-4f) {
+            float w = p_movie_warmth * 0.0015f;
+            mov.x = cp_clamp01(mov.x + w);
+            mov.z = cp_clamp01(mov.z - w);
+        }
+        if (_fabs(p_movie_shadow_lift) > 1e-4f) {
+            float sl = p_movie_shadow_lift * 0.001f;
+            mov = cp_clamp3(make_float3(mov.x + sl, mov.y + sl, mov.z + sl));
+        }
+        if (p_movie_hi_roll > 1e-4f) {
+            float rollK = (p_movie_hi_roll / 100.0f) * 0.25f;
+            float ks = 1.0f - rollK;
+            float rv[3] = {mov.x, mov.y, mov.z};
+            for (int i = 0; i < 3; ++i) {
+                if (rv[i] > ks) {
+                    float s = ks + (1.0f - ks) * (1.0f - _expf(-(rv[i] - ks) / (1.0f - ks)));
+                    rv[i] = cp_lerp(rv[i], s, 0.7f);
+                }
+            }
+            mov = make_float3(rv[0], rv[1], rv[2]);
+        }
+        float3 blended = cp_clamp3(cp_lerp3(rgb, mov, cp_clamp(p_movie_intensity / 100.0f, 0.0f, 2.0f)));
+        if (p_movie_skin_protect > 1e-4f) {
+            float sMask = cp_skin_mask(base);
+            float pFactor = (p_movie_skin_protect / 100.0f) * sMask * 0.75f;
+            blended = cp_clamp3(cp_lerp3(blended, rgb, pFactor));
+        }
+        rgb = blended;
+    }
+
+    // 4b. Creative look (up to 200% extrapolates)
     if (p_creative_look > 0 && p_look_intensity > 1e-3f) {
         float3 look = cp_apply_look(rgb, cp_creative_look(p_creative_look));
         rgb = cp_clamp3(cp_lerp3(rgb, look, cp_clamp(p_look_intensity / 100.0f, 0.0f, 2.0f)));
@@ -912,9 +1126,11 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         rgb = cp_clamp3(cp_lerp3(rgb, fin, cp_clamp01(p_fin_intensity / 100.0f)));
     }
 
-    // 6. Split toning
-    if (p_split_enable && p_split_intensity > 1e-3f && (p_split_high_sat > 1e-4f || p_split_shadow_sat > 1e-4f)) {
-        rgb = cp_split_tone(rgb, p_split_high_hue, p_split_high_sat, p_split_shadow_hue, p_split_shadow_sat, p_split_balance, p_split_intensity);
+    // 6. Split toning + Film Density
+    if (p_split_enable && p_split_intensity > 1e-3f &&
+        (p_split_high_sat > 1e-4f || p_split_mid_sat > 1e-4f || p_split_shadow_sat > 1e-4f || p_film_density > 1e-4f)) {
+        rgb = cp_split_tone(rgb, p_split_high_hue, p_split_high_sat, p_split_shadow_hue, p_split_shadow_sat,
+                            p_split_balance, p_split_intensity, p_split_mid_hue, p_split_mid_sat, p_film_density);
     }
 
     // 7. Skin tones
@@ -937,19 +1153,23 @@ __DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, float p
         rgb = cp_vignette(rgb, xn, yn, aspect, p_vig_amount, p_vig_size, p_vig_feather, p_vig_round, p_vig_cx, p_vig_cy);
     }
 
-    // 10. Film grain
+    // 10. Film grain (animates frame by frame on Resolve timeline when enabled)
     if (p_grain_enable && p_grain_amount > 1e-3f) {
         float scale = _fmaxf(0.5f, (float)p_Height / 1080.0f);
-        rgb = cp_film_grain(rgb, p_X, p_Y, p_grain_seed, p_grain_size, p_grain_rough, p_grain_shadows, p_grain_mid, p_grain_high, p_grain_amount, scale);
+        int gFrame = p_grain_seed + (p_grain_animate ? (int)TIMELINE_FRAME_INDEX : 0);
+        rgb = cp_film_grain(rgb, p_X, p_Y, gFrame, p_grain_size, p_grain_rough, p_grain_shadows, p_grain_mid, p_grain_high, p_grain_amount, scale);
     }
 
-    // 11. Halation (per-pixel approximation of the OpenFX blurred bleed)
-    if (p_halo_enable && p_halo_amount > 1e-3f) {
+    // 11. Halation & Pro-Mist Glow (per-pixel approximation of OpenFX blurred bloom)
+    if (p_halo_enable && (p_halo_amount > 1e-3f || p_halo_diff > 1e-3f)) {
         float y = cp_luma(rgb);
         float thr = cp_clamp(p_halo_thresh / 100.0f, 0.3f, 0.99f);
         float m = cp_smoothstep(thr - 0.1f, thr + 0.05f, y);
         float amount = cp_clamp01(p_halo_amount / 100.0f) * 0.7f * m;
-        float3 add = make_float3(cp_clamp01(rgb.x * amount * 1.0f), cp_clamp01(rgb.y * amount * 0.30f), cp_clamp01(rgb.z * amount * 0.08f));
+        float diff = cp_clamp01(p_halo_diff / 100.0f) * 0.65f * m;
+        float3 add = make_float3(cp_clamp01(rgb.x * (amount * 1.00f + diff * 1.00f)),
+                                 cp_clamp01(rgb.y * (amount * 0.30f + diff * 0.96f)),
+                                 cp_clamp01(rgb.z * (amount * 0.08f + diff * 0.90f)));
         rgb = make_float3(1.0f - (1.0f - rgb.x) * (1.0f - add.x), 1.0f - (1.0f - rgb.y) * (1.0f - add.y), 1.0f - (1.0f - rgb.z) * (1.0f - add.z));
     }
 

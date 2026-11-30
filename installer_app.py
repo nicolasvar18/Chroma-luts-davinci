@@ -93,7 +93,7 @@ class ChromaInstallerApp(tk.Tk):
 
         badge = tk.Label(
             title_frame,
-            text=f" v1.0.4 • {self.system_os} ",
+            text=f" v1.1.0 • {self.system_os} ",
             font=("Segoe UI", 9, "bold"),
             fg="#121214",
             bg="#F97316",
@@ -306,6 +306,17 @@ class ChromaInstallerApp(tk.Tk):
                 dest_dctl = os.path.join(target_lut, "Chroma_Pro.dctl")
                 if os.path.exists(dctl_src):
                     shutil.copy2(dctl_src, dest_dctl)
+
+            # 2b. Install Resolve Multi-Layer Workflow Script
+            script_src = os.path.join(base_dist, "DaVinci_Resolve_Pack", "Scripts", "ChromaPro_Studio_Workflow.py")
+            if not os.path.exists(script_src):
+                script_src = get_resource_path(os.path.join("tools", "ChromaPro_Studio_Workflow.py"))
+            if os.path.exists(script_src):
+                resolve_root = os.path.dirname(target_lut)
+                for folder in ("Color", "Utility"):
+                    scripts_dest = os.path.join(resolve_root, "Fusion", "Scripts", folder)
+                    os.makedirs(scripts_dest, exist_ok=True)
+                    shutil.copy2(script_src, os.path.join(scripts_dest, "ChromaPro_Studio_Workflow.py"))
 
             # 3. Install OFX Bundle
             if self.opt_ofx.get() and os.path.exists(ofx_src):

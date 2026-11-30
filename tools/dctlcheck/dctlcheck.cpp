@@ -18,11 +18,16 @@ static inline float _powf(float a, float b) { return std::pow(a, b); }
 static inline float _expf(float a) { return std::exp(a); }
 static inline float _sqrtf(float a) { return std::sqrt(a); }
 static inline float _floorf(float a) { return std::floor(a); }
+static inline float _log2f(float a) { return std::log2(a); }
+static inline float _cosf(float a) { return std::cos(a); }
 
 #define DCTLUI_COMBO_BOX 0
 #define DCTLUI_SLIDER_FLOAT 1
 #define DCTLUI_CHECK_BOX 2
 #define DCTLUI_SLIDER_INT 3
+#ifndef TIMELINE_FRAME_INDEX
+#define TIMELINE_FRAME_INDEX 0
+#endif
 // Every UI parameter becomes a mutable global we can set from the test
 #define DEFINE_UI_PARAMS(name, label, type, def, ...) static float name = (float)(def);
 
@@ -58,14 +63,19 @@ static void Compare(const char* name, const ColorPipelineParams& cp, float tol =
 
 static void ResetParams() {
     p_cam_conv = 0; p_output_gamma = 0; p_creative_look = 0; p_look_intensity = 100;
-    p_basic_enable = 1; p_exposure = 0; p_temp = 0; p_tint = 0; p_saturation = 1; p_contrast = 1; p_highlights = 0; p_fade = 0;
+    p_movie_enable = 1; p_movie_ref = 0; p_movie_intensity = 100; p_movie_warmth = 0;
+    p_movie_skin_protect = 75; p_movie_hi_roll = 30; p_movie_shadow_lift = 0;
+    p_basic_enable = 1; p_exposure = 0; p_temp = 0; p_tint = 0; p_saturation = 1; p_contrast = 1;
+    p_highlights = 0; p_shadows = 0; p_midtones = 0; p_fade = 0;
     p_colour_richness = 0; p_bleach_bypass = 0; p_basic_intensity = 100;
     p_bw_enable = 1; p_black_point = 0; p_white_point = 0; p_color_mode = 0; p_bw_intensity = 100;
     p_fin_enable = 1; p_fin_profile = 0; p_fin_intensity = 100;
-    p_split_enable = 1; p_split_high_hue = 40; p_split_high_sat = 0; p_split_shadow_hue = 210; p_split_shadow_sat = 0; p_split_balance = 0; p_split_intensity = 100;
+    p_split_enable = 1; p_split_high_hue = 40; p_split_high_sat = 0; p_split_mid_hue = 35; p_split_mid_sat = 0;
+    p_split_shadow_hue = 210; p_split_shadow_sat = 0; p_split_balance = 0; p_film_density = 0; p_split_intensity = 100;
     p_skin_enable = 1; p_skin_protect = 0; p_skin_shift = 0; p_skin_smooth = 0; p_skin_intensity = 100;
     p_punch_enable = 1; p_red_boost = 0; p_green_boost = 0; p_blue_boost = 0; p_cyan_boost = 0; p_mag_boost = 0; p_yel_boost = 0; p_punch_intensity = 100;
-    p_vig_enable = 1; p_vig_amount = 0; p_grain_enable = 1; p_grain_amount = 0; p_halo_enable = 1; p_halo_amount = 0;
+    p_vig_enable = 1; p_vig_amount = 0; p_grain_enable = 1; p_grain_animate = 0; p_grain_amount = 0;
+    p_halo_enable = 1; p_halo_diff = 0; p_halo_amount = 0;
 }
 
 int main() {
@@ -96,13 +106,26 @@ int main() {
         std::snprintf(name, sizeof(name), "finishing %d @80%%", fin);
         Compare(name, cp);
     }
+    for (int mov = 1; mov <= 16; ++mov) {
+        ResetParams();
+        p_movie_ref = (float)mov; p_movie_intensity = 110; p_movie_warmth = 10; p_movie_skin_protect = 70;
+        p_movie_hi_roll = 35; p_movie_shadow_lift = -5;
+        ColorPipelineParams cp;
+        cp.movieEnable = true; cp.movieReference = mov; cp.movieIntensity = 110;
+        cp.movieWarmth = 10; cp.movieSkinProtect = 70; cp.movieHighlightRoll = 35; cp.movieShadowLift = -5;
+        char name[128];
+        std::snprintf(name, sizeof(name), "movie %d @110%%", mov);
+        Compare(name, cp);
+    }
     {
         ResetParams();
-        p_exposure = 0.7f; p_temp = 35; p_tint = -20; p_saturation = 1.3f; p_contrast = 1.25f; p_highlights = -40; p_fade = 30;
+        p_exposure = 0.7f; p_temp = 35; p_tint = -20; p_saturation = 1.3f; p_contrast = 1.25f;
+        p_highlights = -40; p_shadows = 25; p_midtones = -15; p_fade = 30;
         p_colour_richness = 40; p_bleach_bypass = 25; p_basic_intensity = 85;
         ColorPipelineParams cp;
         cp.basic.exposure = 0.7f; cp.basic.temperature = 35; cp.basic.tint = -20; cp.basic.saturation = 1.3f; cp.basic.contrast = 1.25f;
-        cp.basic.highlights = -40; cp.basic.fade = 30; cp.basic.colourRichness = 40; cp.basic.bleachBypass = 25; cp.basic.intensity = 85;
+        cp.basic.highlights = -40; cp.basic.shadows = 25; cp.basic.midtones = -15; cp.basic.fade = 30;
+        cp.basic.colourRichness = 40; cp.basic.bleachBypass = 25; cp.basic.intensity = 85;
         Compare("basic adjustments", cp);
     }
     for (int mode = 0; mode < 3; ++mode) {
@@ -114,9 +137,12 @@ int main() {
     }
     {
         ResetParams();
-        p_split_high_sat = 40; p_split_shadow_sat = 50; p_split_balance = 20; p_split_high_hue = 50; p_split_shadow_hue = 200;
-        ColorPipelineParams cp; cp.splitHighSat = 40; cp.splitShadowSat = 50; cp.splitBalance = 20; cp.splitHighHue = 50; cp.splitShadowHue = 200;
-        Compare("split toning", cp);
+        p_split_high_sat = 40; p_split_mid_hue = 30; p_split_mid_sat = 25; p_split_shadow_sat = 50;
+        p_split_balance = 20; p_split_high_hue = 50; p_split_shadow_hue = 200; p_film_density = 35;
+        ColorPipelineParams cp;
+        cp.splitHighSat = 40; cp.splitMidHue = 30; cp.splitMidSat = 25; cp.splitShadowSat = 50;
+        cp.splitBalance = 20; cp.splitHighHue = 50; cp.splitShadowHue = 200; cp.filmDensity = 35;
+        Compare("split toning + density", cp);
     }
     {
         ResetParams();

@@ -40,6 +40,13 @@ set(CHROMA_CORE_SOURCES
     src/GpuKernels.cpp
     src/GpuOpenCL.cpp
     src/Localization.cpp
+    src/MiniJson.cpp
+    src/PngEncoder.cpp
+    src/AiAssistant.cpp
+    src/MiniJson.h
+    src/PngEncoder.h
+    src/AiAssistant.h
+    src/HttpClient.h
     src/ColorScience.h
     src/Looks.h
     src/LutEngine.h
@@ -48,12 +55,16 @@ set(CHROMA_CORE_SOURCES
     src/MiniCL.h
 )
 if (APPLE)
-    list(APPEND CHROMA_CORE_SOURCES src/GpuMetal.mm)
-    set_source_files_properties(src/GpuMetal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+    list(APPEND CHROMA_CORE_SOURCES src/GpuMetal.mm src/HttpClientMac.mm)
+    set_source_files_properties(src/GpuMetal.mm src/HttpClientMac.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+else()
+    list(APPEND CHROMA_CORE_SOURCES src/HttpClient.cpp)
 endif()
 add_library(chroma_core STATIC ${CHROMA_CORE_SOURCES})
 if (APPLE)
     target_link_libraries(chroma_core PUBLIC "-framework Metal" "-framework Foundation" "-framework CoreFoundation")
+elseif (WIN32)
+    target_link_libraries(chroma_core PUBLIC winhttp)
 endif()
 if (MSVC)
     target_compile_options(chroma_core PRIVATE /O2 /W3)

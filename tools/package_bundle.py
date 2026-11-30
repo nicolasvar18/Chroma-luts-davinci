@@ -70,6 +70,13 @@ def package():
         shutil.copy2(dctl_file, os.path.join(standalone_dctl, "Chroma_Pro.dctl"))
         print("  [+] Packaged Chroma_Pro.dctl with GPU acceleration")
 
+    workflow_file = os.path.join(BASE_DIR, "tools", "ChromaPro_Studio_Workflow.py")
+    if os.path.exists(workflow_file):
+        tools_out = os.path.join(standalone_dir, "Scripts")
+        os.makedirs(tools_out, exist_ok=True)
+        shutil.copy2(workflow_file, os.path.join(tools_out, "ChromaPro_Studio_Workflow.py"))
+        print("  [+] Packaged ChromaPro_Studio_Workflow.py multi-layer workflow script")
+
     print("\nPackage generation complete! Ready for DaVinci Resolve installation.")
 
 if __name__ == "__main__":

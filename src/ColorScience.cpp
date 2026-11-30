@@ -168,6 +168,20 @@ float DecodeBMDFilmGen5(float v) {
     return std::exp((v - C) / A) - B;
 }
 
+// Blackmagic Film Generation 4 (Pocket 4K / URSA Gen 4: shallower highlight slope, 0.384 -> 0.18)
+float DecodeBMDFilmGen4(float v) {
+    const float A = 0.108f;
+    const float B = 0.0085f;
+    const float C = 0.564215f;
+    const float D = 8.0f;
+    const float E = 0.05926f;
+    const float logCut = D * 0.005f + E;
+    if (v < logCut) {
+        return (v - E) / D;
+    }
+    return std::exp((v - C) / A) - B;
+}
+
 // Fujifilm F-Log
 float DecodeFujiFLog(float v) {
     const float a = 0.555556f;
@@ -279,7 +293,7 @@ float DecodeCameraLog(int profile, float v) {
         case CAM_CANON_CLOG3:      return DecodeCanonCLog3(v);
         case CAM_PANASONIC_VLOG:   return DecodePanasonicVLog(v);
         case CAM_BMD_FILM_GEN5:    return DecodeBMDFilmGen5(v);
-        case CAM_BMD_FILM_GEN4:    return DecodeBMDFilmGen5(v); // Gen 4 curve is unpublished; Gen 5 is the closest public model
+        case CAM_BMD_FILM_GEN4:    return DecodeBMDFilmGen4(v);
         case CAM_FUJI_FLOG:        return DecodeFujiFLog(v);
         case CAM_FUJI_FLOG2:       return DecodeFujiFLog2(v);
         case CAM_DJI_DLOG:         return DecodeDJIDLog(v);
@@ -388,7 +402,7 @@ const Primaries* PrimariesFor(int profile) {
         case CAM_FUJI_FLOG:        return &kBT2020;     // F-Gamut == BT.2020
         case CAM_FUJI_FLOG2:       return &kBT2020;
         case CAM_DJI_DLOG:         return &kDGamut;
-        case CAM_DJI_DLOG_M:       return &kDGamut;
+        case CAM_DJI_DLOG_M:       return nullptr;      // DJI D-Log M is documented in Rec.709 gamut
         case CAM_ARRI_LOGC3:       return &kAWG3;
         case CAM_ARRI_LOGC4:       return &kAWG4;
         case CAM_RED_LOG3G10:      return &kRWG;
@@ -418,20 +432,46 @@ const Mat3& CameraToRec709Matrix(int profile) {
 // ---------------------------------------------------------------------
 // Tone mapping & output encoding
 // ---------------------------------------------------------------------
-float ToneMapSceneToDisplay(float x) {
-    // Filmic contrast + exponential shoulder, per channel.
-    //   mid grey 0.18 -> 0.117 display linear (41% Rec.709 code value)
-    //   90% white     -> 0.68  (85% code value)
-    //   +4.5 stops over grey reaches white smoothly.
-    const float gammaC = 1.12f;
-    const float scale = 0.117f / std::pow(0.18f, gammaC); // ~0.7986
-    const float ks = 0.55f;                                 // shoulder start (display linear)
-    if (x <= 0.0f) return 0.0f;
-    float y = scale * std::pow(x, gammaC);
-    if (y > ks) {
-        y = ks + (1.0f - ks) * (1.0f - std::exp(-(y - ks) / (1.0f - ks)));
+// Display tone curve calibrated against professional camera-to-Rec.709 LUTs (Sony LC-709 TypeA,
+// BMD Gen 5 Extended Video, ARRI/Panasonic transforms): open shadows, mid grey at 42.0%, 90% white
+// at ~76.8%, smooth highlight shoulder up to +8 stops via Fritsch-Carlson monotone cubic.
+static const float kToneStops[]  = {-9.0f, -7.0f, -6.0f, -5.0f, -4.0f, -3.0f, -2.0f, -1.0f, 0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 8.0f};
+static const float kToneValues[] = { 0.000f, 0.008f, 0.018f, 0.036f, 0.068f, 0.115f, 0.182f, 0.285f, 0.420f, 0.585f, 0.730f, 0.840f, 0.915f, 0.962f, 0.988f, 1.000f};
+static const int kToneCount = 16;
+
+static float ToneCurveEncoded(float stops) {
+    if (stops <= kToneStops[0]) return kToneValues[0];
+    if (stops >= kToneStops[kToneCount - 1]) return kToneValues[kToneCount - 1];
+    // slopes (Fritsch-Carlson monotone)
+    static float m[kToneCount];
+    static bool init = false;
+    if (!init) {
+        float d[kToneCount - 1];
+        for (int i = 0; i < kToneCount - 1; ++i) d[i] = (kToneValues[i + 1] - kToneValues[i]) / (kToneStops[i + 1] - kToneStops[i]);
+        m[0] = d[0]; m[kToneCount - 1] = d[kToneCount - 2];
+        for (int i = 1; i < kToneCount - 1; ++i) m[i] = (d[i - 1] * d[i] <= 0.0f) ? 0.0f : 0.5f * (d[i - 1] + d[i]);
+        for (int i = 0; i < kToneCount - 1; ++i) {
+            if (d[i] == 0.0f) { m[i] = 0.0f; m[i + 1] = 0.0f; continue; }
+            float a = m[i] / d[i], b = m[i + 1] / d[i];
+            float h = a * a + b * b;
+            if (h > 9.0f) { float t = 3.0f / std::sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+        }
+        init = true;
     }
-    return clampf(y);
+    int i = 0;
+    while (i < kToneCount - 2 && stops > kToneStops[i + 1]) ++i;
+    float h = kToneStops[i + 1] - kToneStops[i];
+    float t = (stops - kToneStops[i]) / h;
+    float t2 = t * t, t3 = t2 * t;
+    float h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+    return clampf(h00 * kToneValues[i] + h10 * h * m[i] + h01 * kToneValues[i + 1] + h11 * h * m[i + 1]);
+}
+
+float ToneMapSceneToDisplay(float x) {
+    if (x <= 1e-7f) return 0.0f;
+    float stops = std::log2(x / 0.18f);
+    float enc = ToneCurveEncoded(stops);
+    return std::pow(enc, 2.4f); // display linear (BT.1886)
 }
 
 float EncodeDisplayLinear(int outGamma, float d) {
@@ -461,24 +501,52 @@ RGBColor ConvertCameraLogToRec709(const RGBColor& in, int cameraProfile, int out
 
     MulMat3(CameraToRec709Matrix(cameraProfile), r, g, b);
 
-    // Soft gamut compression towards luminance: out-of-gamut (negative) channels are rolled
-    // off with a C1 continuous exponential knee instead of a hard clip, so saturated neon
-    // colours stay smooth and LUT interpolation shows no banding.
+    // ACES-style smooth gamut compression in achromatic metric: wide-gamut colors within 80% of
+    // the Rec.709 boundary remain completely untouched, while out-of-gamut extremes roll gently
+    // onto [0, ach] with C1 continuity so skies, neons, and LEDs never clip or band.
     {
-        float y = std::max(0.0f, Luma709(r, g, b));
-        float minc = std::min(r, std::min(g, b));
-        float knee = 0.08f * y + 1e-5f;
-        if (minc < knee && y > 1e-7f) {
-            float target = knee * std::exp((minc - knee) / knee);      // > 0, == knee at the knee
-            float t = clampf(1.0f - (target - y) / (minc - y));         // blend amount towards luma
-            r = lerpf(r, y, t); g = lerpf(g, y, t); b = lerpf(b, y, t);
+        float ach = std::max(r, std::max(g, b));
+        if (ach > 1e-6f) {
+            const float thr = 0.80f;
+            const float span = 1.0f - thr;
+            auto compChan = [&](float c) -> float {
+                float d = (ach - c) / ach;
+                if (d <= thr) return c;
+                float t = (d - thr) / span;
+                float cd = thr + span * (1.0f - std::exp(-t));
+                return ach * (1.0f - cd);
+            };
+            r = compChan(r);
+            g = compChan(g);
+            b = compChan(b);
         }
         r = std::max(0.0f, r); g = std::max(0.0f, g); b = std::max(0.0f, b);
     }
 
-    r = ToneMapSceneToDisplay(r);
-    g = ToneMapSceneToDisplay(g);
-    b = ToneMapSceneToDisplay(b);
+    // Scene-linear filmic path-to-white + hybrid luminance/channel tone mapping:
+    // high-intensity saturated colors roll smoothly toward natural white without Abney hue skew.
+    {
+        float y = std::max(0.0f, Luma709(r, g, b));
+        if (y > 0.55f) {
+            float desat = 0.35f * smoothstepf(0.55f, 4.50f, y);
+            r = lerpf(r, y, desat);
+            g = lerpf(g, y, desat);
+            b = lerpf(b, y, desat);
+            y = std::max(0.0f, Luma709(r, g, b));
+        }
+        float tmR = ToneMapSceneToDisplay(r);
+        float tmG = ToneMapSceneToDisplay(g);
+        float tmB = ToneMapSceneToDisplay(b);
+        if (y > 1e-6f) {
+            float tmY = ToneMapSceneToDisplay(y);
+            float scaleY = tmY / y;
+            r = lerpf(tmR, clampf(r * scaleY), 0.65f);
+            g = lerpf(tmG, clampf(g * scaleY), 0.65f);
+            b = lerpf(tmB, clampf(b * scaleY), 0.65f);
+        } else {
+            r = tmR; g = tmG; b = tmB;
+        }
+    }
 
     return RGBColor(EncodeDisplayLinear(outGamma, r), EncodeDisplayLinear(outGamma, g),
                     EncodeDisplayLinear(outGamma, b), in.a);
@@ -571,9 +639,10 @@ RGBColor ApplyBasicAdjustments(const RGBColor& in, const BasicAdjustParams& p) {
         if (doWB) {
             float t = p.temperature / 100.0f;
             float q = p.tint / 100.0f;
-            float rG = std::max(0.05f, 1.0f + 0.30f * t) * std::max(0.05f, 1.0f - 0.12f * q);
-            float gG = std::max(0.05f, 1.0f + 0.25f * q);
-            float bG = std::max(0.05f, 1.0f - 0.30f * t) * std::max(0.05f, 1.0f - 0.12f * q);
+            // Smooth Planckian white balance + green-magenta tint (luminance-normalized)
+            float rG = std::exp(0.28f * t - 0.12f * q);
+            float gG = std::exp(-0.03f * t - 0.02f * t * t + 0.25f * q);
+            float bG = std::exp(-0.34f * t - 0.12f * q);
             float norm = 1.0f / (0.2126f * rG + 0.7152f * gG + 0.0722f * bG);
             lr *= rG * norm; lg *= gG * norm; lb *= bG * norm;
         }
@@ -589,13 +658,27 @@ RGBColor ApplyBasicAdjustments(const RGBColor& in, const BasicAdjustParams& p) {
         b = SCurve(b, p.contrast);
     }
 
-    // 3. Highlights (recover / boost, luma weighted)
+    // 2b. Shadows & Midtones (strictly monotonic, zero/one anchored)
+    if (std::fabs(p.shadows) > 1e-4f) {
+        float s = clampf(p.shadows / 100.0f, -1.0f, 1.0f) * 0.65f;
+        auto shCurve = [&](float c) { return clampf(c + s * c * (1.0f - c) * (1.0f - c)); };
+        r = shCurve(r); g = shCurve(g); b = shCurve(b);
+    }
+    if (std::fabs(p.midtones) > 1e-4f) {
+        float m = clampf(p.midtones / 100.0f, -1.0f, 1.0f) * 0.38f;
+        auto midCurve = [&](float c) { return clampf(c + m * c * (1.0f - c)); };
+        r = midCurve(r); g = midCurve(g); b = midCurve(b);
+    }
+
+    // 3. Highlights (strictly monotonic luminance-scaled recovery / boost)
     if (std::fabs(p.highlights) > 1e-4f) {
-        float h = p.highlights / 100.0f;
-        float y = Luma709(r, g, b);
-        float w = smoothstepf(0.35f, 1.0f, y);
-        float k = std::max(0.0f, 1.0f + 0.45f * h * w);
-        r = clampf(r * k); g = clampf(g * k); b = clampf(b * k);
+        float h = clampf(p.highlights / 100.0f, -1.0f, 1.0f);
+        float y = clampf(Luma709(r, g, b));
+        if (y > 1e-6f) {
+            float ny = clampf(y + h * 0.22f * y * y * (1.5f - 0.5f * y));
+            float k = ny / y;
+            r = clampf(r * k); g = clampf(g * k); b = clampf(b * k);
+        }
     }
 
     // 4. Fade (matte blacks)
@@ -673,27 +756,40 @@ RGBColor ApplyBlackWhitePoint(const RGBColor& in, float blackPoint, float whiteP
 // Split Toning (luminance preserving)
 // ---------------------------------------------------------------------
 RGBColor ApplySplitToning(const RGBColor& in, float highHue, float highSat, float shadowHue, float shadowSat,
-                          float balance, float intensity) {
+                          float balance, float intensity, float midHue, float midSat, float filmDensity) {
     float y = clampf(Luma709(in.r, in.g, in.b));
     float pivot = clampf(0.5f + (balance / 100.0f) * 0.35f, 0.1f, 0.9f);
 
     float ws = std::pow(std::max(0.0f, (pivot - y) / pivot), 1.5f);
     float wh = std::pow(std::max(0.0f, (y - pivot) / (1.0f - pivot)), 1.5f);
+    float md = clampf((y - pivot) / 0.45f, -1.0f, 1.0f);
+    float wm = 0.5f * (1.0f + std::cos(3.14159265f * md));
     // keep absolute black and white clean
     ws *= 0.35f + 0.65f * smoothstepf(0.0f, 0.12f, y);
     wh *= 1.0f - 0.6f * smoothstepf(0.9f, 1.0f, y);
 
-    float hr, hg, hb, sr, sg, sb;
+    float hr, hg, hb, sr, sg, sb, mr, mg, mb;
     HSVtoRGB(highHue, 1.0f, 1.0f, hr, hg, hb);
     HSVtoRGB(shadowHue, 1.0f, 1.0f, sr, sg, sb);
-    float hy = Luma709(hr, hg, hb), sy = Luma709(sr, sg, sb);
+    HSVtoRGB(midHue, 1.0f, 1.0f, mr, mg, mb);
+    float hy = Luma709(hr, hg, hb), sy = Luma709(sr, sg, sb), my = Luma709(mr, mg, mb);
 
     float aH = wh * (highSat / 100.0f) * 0.35f;
     float aS = ws * (shadowSat / 100.0f) * 0.35f;
+    float aM = wm * (midSat / 100.0f) * 0.28f;
 
-    float r = in.r + aH * (hr - hy) + aS * (sr - sy);
-    float g = in.g + aH * (hg - hy) + aS * (sg - sy);
-    float b = in.b + aH * (hb - hy) + aS * (sb - sy);
+    float r = clampf(in.r + aH * (hr - hy) + aS * (sr - sy) + aM * (mr - my));
+    float g = clampf(in.g + aH * (hg - hy) + aS * (sg - sy) + aM * (mg - my));
+    float b = clampf(in.b + aH * (hb - hy) + aS * (sb - sy) + aM * (mb - my));
+
+    // Subtractive film density: darkens saturated colors richly while keeping greys invariant
+    if (filmDensity > 1e-4f) {
+        float h, s, v;
+        RGBtoHSV(r, g, b, h, s, v);
+        float fd = clampf(filmDensity / 100.0f) * 0.45f * s * (0.35f + 0.65f * v);
+        float k = 1.0f - fd;
+        r *= k; g *= k; b *= k;
+    }
 
     float mix = clampf(intensity / 100.0f);
     r = lerpf(in.r, r, mix); g = lerpf(in.g, g, mix); b = lerpf(in.b, b, mix);
