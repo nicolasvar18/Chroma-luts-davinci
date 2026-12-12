@@ -7,6 +7,8 @@
 #include <memory>
 #include <string>
 #include <cstdint>
+#include <mutex>
+#include <vector>
 
 namespace Chroma {
 
@@ -86,22 +88,67 @@ struct ColorPipelineParams {
     std::uint64_t Hash() const;
 };
 
+// The pipeline is an ordered chain of stages. Each stage is split into an expensive
+// "core" (e.g. evaluating a look) and a cheap "mix" (e.g. blending it by its intensity),
+// and carries chained keys so intermediate results can be reused between bakes.
+struct PipelineStage {
+    enum Kind { CONV, BASIC, BW, MOVIE, CREATIVE, CUSTOM, FINISH, SPLIT, SKIN, PUNCH };
+    Kind kind = CONV;
+    bool hasMix = false;
+    bool usesBase = false;
+    std::uint64_t coreKey = 0; // identifies core(input) given everything upstream
+    std::uint64_t outKey = 0;  // identifies the stage output given everything upstream
+};
+
 class ColorPipeline {
 public:
     explicit ColorPipeline(const ColorPipelineParams& p);
     RGBColor Evaluate(const RGBColor& in) const;
     const ColorPipelineParams& Params() const { return m_p; }
 
+    const std::vector<PipelineStage>& Stages() const { return m_stages; }
+    RGBColor Core(const PipelineStage& s, const RGBColor& prev, const RGBColor& base) const;
+    RGBColor Mix(const PipelineStage& s, const RGBColor& prev, const RGBColor& core, const RGBColor& base) const;
+
 private:
     ColorPipelineParams m_p;
     LookParams m_creative;
     LookParams m_movie;
     LookParams m_finishing;
+    std::vector<PipelineStage> m_stages;
 };
 
-// Bake the whole pipeline into a 3D LUT (default 65^3).
+// Process-wide cache used by the plugin so grading stays interactive:
+//  - finished LUTs, keyed by ColorPipelineParams::Hash() (shared by every instance)
+//  - intermediate stage tables, so dragging one control only recomputes the stages
+//    downstream of it instead of the whole chain.
+// Results are bit-identical to an uncached bake.
+class BakeCache {
+public:
+    using Table = std::vector<RGBColor>;
+    static BakeCache& Instance();
+
+    std::shared_ptr<Lut3D> GetOrBake(const ColorPipelineParams& p, int size, const Lut3D::Parallel* parallel);
+    void Clear();
+
+    // internals used by BakePipelineLut
+    std::shared_ptr<const Table> GetTable(std::uint64_t key);
+    void PutTable(std::uint64_t key, std::shared_ptr<const Table> t);
+    std::vector<std::uint64_t> lastOutKeys, lastCoreKeys; // chain of the previous bake (guarded by the bake mutex)
+
+private:
+    struct TableEntry { std::uint64_t key; std::shared_ptr<const Table> table; };
+    struct LutEntry { std::uint64_t key; std::shared_ptr<Lut3D> lut; };
+    std::mutex m_mutex;       // protects the containers
+    std::mutex m_bakeMutex;   // one bake at a time (a bake already uses every core)
+    std::vector<TableEntry> m_tables; // most recently used last
+    std::vector<LutEntry> m_luts;
+};
+
+// Bake the whole pipeline into a 3D LUT (default 65^3). With a cache, unchanged upstream
+// stages are reused; the result is identical either way.
 std::shared_ptr<Lut3D> BakePipelineLut(const ColorPipelineParams& p, int size = 65,
-                                       const Lut3D::Parallel* parallel = nullptr);
+                                       const Lut3D::Parallel* parallel = nullptr, BakeCache* cache = nullptr);
 
 } // namespace Chroma
 

@@ -163,6 +163,10 @@ if (CHROMA_BUILD_TOOLS)
     add_executable(chroma_gputest tools/gputest/gputest.cpp)
     target_link_libraries(chroma_gputest PRIVATE chroma_core)
 
+    # Timing of the hot paths (LUT bake per slider tick, CPU frame, AI snapshot)
+    add_executable(chroma_bench tools/bench/bench.cpp)
+    target_link_libraries(chroma_bench PRIVATE chroma_core)
+
     enable_testing()
     add_test(NAME chroma_dctlcheck COMMAND chroma_dctlcheck)
     add_test(NAME chroma_gputest COMMAND chroma_gputest)

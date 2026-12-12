@@ -155,6 +155,7 @@
 #define kParamAiStatus "AiStatus"
 
 #include "AiAssistant.h"
+#include <chrono>
 
 struct PluginInstance {
     OfxImageEffectHandle handle = nullptr;
@@ -192,14 +193,9 @@ struct PluginInstance {
     Chroma::FrameSnapshot aiSnapshot;
     OfxTime aiSnapshotTime = -1e12;
     bool aiCaptureWanted = true;
-
-    // Baked colour LUT cache (keyed by parameter hash)
-    struct BakedEntry {
-        std::uint64_t key = 0;
-        std::shared_ptr<Chroma::Lut3D> lut;
-    };
-    std::mutex cacheMutex;
-    std::vector<BakedEntry> bakedCache;
+    // Used to tell "paused on a frame" from playback, so playback never pays for a snapshot
+    OfxTime lastRenderTime = -1e12;
+    std::chrono::steady_clock::time_point lastRenderWall{};
 };
 
 #endif

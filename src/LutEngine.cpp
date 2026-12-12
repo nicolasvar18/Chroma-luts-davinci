@@ -182,6 +182,14 @@ void Lut3D::BuildProcedural(int size, const Generator& generator, const Parallel
     m_loaded = true;
 }
 
+void Lut3D::Adopt(int size, std::vector<RGBColor>&& table) {
+    m_size = size;
+    m_is3D = true;
+    for (int i = 0; i < 3; ++i) { m_domainMin[i] = 0.0f; m_domainMax[i] = 1.0f; }
+    m_table = std::move(table);
+    m_loaded = m_size >= 2 && m_table.size() == (size_t)m_size * m_size * m_size;
+}
+
 RGBColor Lut3D::Sample1D(float r, float g, float b) const {
     Normalize(r, g, b);
     float maxIndex = static_cast<float>(m_size - 1);

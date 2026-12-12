@@ -110,7 +110,10 @@ static RGBColor ApplyLookCore(const RGBColor& in, const LookParams& p) {
         float h, s, v;
         RGBtoHSV(r, g, b, h, s, v);
         if (s > 1e-4f) {
-            float chromaW = smoothstepf(0.0f, 0.14f, s);
+            // Hue is meaningless on (near) neutral pixels: sensor noise there flips it at random, so the
+            // hue windows fade in gently with saturation. A steep ramp here turns chroma noise into
+            // visible luminance blotches on grey walls, skies and skin shadows.
+            float chromaW = smoothstepf(0.02f, 0.30f, s);
             float hueDelta = p.hueRotate * chromaW;
             float satMul = 1.0f;
             float lumaMul = 1.0f;

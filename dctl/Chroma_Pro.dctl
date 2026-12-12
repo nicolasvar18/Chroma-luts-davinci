@@ -552,7 +552,7 @@ __DEVICE__ float3 cp_apply_look_core(float3 in, LookParams p) {
     if (p.numWindows > 0 || _fabs(p.hueRotate) > 1e-6f) {
         float3 hsv = cp_rgb2hsv(c);
         if (hsv.y > 1e-4f) {
-            float chromaW = cp_smoothstep(0.0f, 0.14f, hsv.y);
+            float chromaW = cp_smoothstep(0.02f, 0.30f, hsv.y);
             float hueDelta = p.hueRotate * chromaW;
             float satMul = 1.0f;
             float lumaMul = 1.0f;
@@ -961,8 +961,8 @@ __DEVICE__ float3 cp_split_tone(float3 in, float highHue, float highSat, float s
 __DEVICE__ float cp_skin_mask(float3 c) {
     float3 hsv = cp_rgb2hsv(cp_clamp3(c));
     float wHue = cp_hue_window(hsv.x, 22.0f, 26.0f);
-    float wSat = cp_smoothstep(0.06f, 0.18f, hsv.y) * (1.0f - cp_smoothstep(0.62f, 0.90f, hsv.y));
-    float wVal = cp_smoothstep(0.10f, 0.28f, hsv.z) * (1.0f - cp_smoothstep(0.95f, 1.0f, hsv.z));
+    float wSat = cp_smoothstep(0.08f, 0.32f, hsv.y) * (1.0f - cp_smoothstep(0.62f, 0.90f, hsv.y));
+    float wVal = cp_smoothstep(0.08f, 0.35f, hsv.z) * (1.0f - cp_smoothstep(0.95f, 1.0f, hsv.z));
     return wHue * wSat * wVal;
 }
 

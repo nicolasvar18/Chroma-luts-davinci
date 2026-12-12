@@ -803,8 +803,10 @@ float SkinMask(float r, float g, float b) {
     float h, s, v;
     RGBtoHSV(clampf(r), clampf(g), clampf(b), h, s, v);
     float wHue = HueWindowWeight(h, 22.0f, 26.0f);
-    float wSat = smoothstepf(0.06f, 0.18f, s) * (1.0f - smoothstepf(0.62f, 0.90f, s));
-    float wVal = smoothstepf(0.10f, 0.28f, v) * (1.0f - smoothstepf(0.95f, 1.0f, v));
+    // Wide saturation / value ramps: a steep key flickers with sensor noise on low-chroma skin
+    // shadows, which shows up as blotchy patches wherever skin protection is strong.
+    float wSat = smoothstepf(0.08f, 0.32f, s) * (1.0f - smoothstepf(0.62f, 0.90f, s));
+    float wVal = smoothstepf(0.08f, 0.35f, v) * (1.0f - smoothstepf(0.95f, 1.0f, v));
     return wHue * wSat * wVal;
 }
 

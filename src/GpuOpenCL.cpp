@@ -162,14 +162,20 @@ cl_mem GetLutMem(const Api* api, ContextState* st, const Lut3D* lut, std::uint64
     std::lock_guard<std::mutex> lock(gMutex);
     for (auto& e : st->luts) if (e.key == key) return e.mem;
     int n = lut->GetSize();
+    // The table is already RGBA float with r fastest (index = r + g*n + b*n*n), exactly what the
+    // kernel reads, so it is uploaded as-is instead of being resampled point by point.
     std::vector<float> data((size_t)n * n * n * 4);
-    for (int b = 0; b < n; ++b)
-        for (int g = 0; g < n; ++g)
-            for (int r = 0; r < n; ++r) {
-                size_t i = (size_t)r + (size_t)g * n + (size_t)b * n * n;
-                RGBColor c = lut->SampleTetrahedral((float)r / (n - 1), (float)g / (n - 1), (float)b / (n - 1));
-                data[i * 4 + 0] = c.r; data[i * 4 + 1] = c.g; data[i * 4 + 2] = c.b; data[i * 4 + 3] = 1.0f;
-            }
+    if (lut->IsUnit3D()) {
+        std::memcpy(data.data(), lut->Data(), data.size() * sizeof(float));
+    } else {
+        for (int b = 0; b < n; ++b)
+            for (int g = 0; g < n; ++g)
+                for (int r = 0; r < n; ++r) {
+                    size_t i = (size_t)r + (size_t)g * n + (size_t)b * n * n;
+                    RGBColor c = lut->SampleTetrahedral((float)r / (n - 1), (float)g / (n - 1), (float)b / (n - 1));
+                    data[i * 4 + 0] = c.r; data[i * 4 + 1] = c.g; data[i * 4 + 2] = c.b; data[i * 4 + 3] = 1.0f;
+                }
+    }
     cl_int err = 0;
     cl_mem mem = api->clCreateBuffer(st->context, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR, data.size() * sizeof(float), data.data(), &err);
     if (!mem) return nullptr;

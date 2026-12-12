@@ -220,25 +220,12 @@ static void FetchAllParams(PluginInstance *inst, OfxTime time, Chroma::ColorPipe
 // ---------------------------------------------------------------------
 // Baked LUT cache
 // ---------------------------------------------------------------------
-static std::shared_ptr<Chroma::Lut3D> GetBakedLut(PluginInstance *inst, const Chroma::ColorPipelineParams &cp) {
-    if (cp.IsIdentity()) return nullptr;
-    std::uint64_t key = cp.Hash();
-    {
-        std::lock_guard<std::mutex> lock(inst->cacheMutex);
-        for (auto &e : inst->bakedCache) {
-            if (e.key == key) return e.lut;
-        }
-    }
+static std::shared_ptr<Chroma::Lut3D> GetBakedLut(const Chroma::ColorPipelineParams &cp) {
     // 65^3 keeps log footage conversions accurate; 33^3 would show banding in gradients.
-    Chroma::Lut3D::Parallel par = [](const std::function<void(int, int)> &fn) { ParallelForStd(fn); };
-    auto lut = Chroma::BakePipelineLut(cp, 65, &par);
-    {
-        std::lock_guard<std::mutex> lock(inst->cacheMutex);
-        if (inst->bakedCache.size() >= 6) inst->bakedCache.erase(inst->bakedCache.begin());
-        PluginInstance::BakedEntry e; e.key = key; e.lut = lut;
-        inst->bakedCache.push_back(e);
-    }
-    return lut;
+    // The process-wide cache shares finished LUTs between instances and only recomputes the
+    // stages downstream of the control being dragged.
+    static const Chroma::Lut3D::Parallel par = [](const std::function<void(int, int)> &fn) { ParallelForStd(fn); };
+    return Chroma::BakeCache::Instance().GetOrBake(cp, 65, &par);
 }
 
 // ---------------------------------------------------------------------
@@ -984,7 +971,11 @@ static bool GrabFramesForAi(PluginInstance *inst, OfxTime time, std::vector<Chro
         return true;
     }
     std::lock_guard<std::mutex> lock(inst->aiMutex);
-    if (inst->aiSnapshot.Valid()) { frames.push_back(inst->aiSnapshot); return true; }
+    if (inst->aiSnapshot.Valid()) {
+        if (std::fabs(time - inst->aiSnapshotTime) > 1e-4) inst->aiCaptureWanted = true; // refresh on the next render
+        frames.push_back(inst->aiSnapshot);
+        return true;
+    }
     inst->aiCaptureWanted = true;
     return false;
 }
@@ -1471,6 +1462,22 @@ static OfxStatus ActionGetClipPreferences(OfxImageEffectHandle effect, OfxProper
 // ---------------------------------------------------------------------
 // Render
 // ---------------------------------------------------------------------
+// The AI assistant needs a recent thumbnail of the source, not one per frame. Reading a frame
+// back from the GPU costs far more than rendering it, so a snapshot is only taken when asked
+// for, when there is none yet, or when the user is parked on a frame (same frame rendered
+// again, or the first render after a pause) - never during continuous playback.
+static bool WantAiSnapshot(PluginInstance *inst, OfxTime time) {
+    auto now = std::chrono::steady_clock::now();
+    std::lock_guard<std::mutex> lock(inst->aiMutex);
+    bool sameFrameAgain = std::fabs(time - inst->lastRenderTime) <= 1e-4;
+    bool afterPause = (now - inst->lastRenderWall) > std::chrono::milliseconds(500);
+    inst->lastRenderTime = time;
+    inst->lastRenderWall = now;
+    if (inst->aiCaptureWanted || !inst->aiSnapshot.Valid()) return true;
+    if (std::fabs(time - inst->aiSnapshotTime) <= 1e-4) return false;
+    return sameFrameAgain || afterPause;
+}
+
 static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle inArgs) {
     PluginInstance *inst = GetInstance(effect);
     if (!inst) return kOfxStatFailed;
@@ -1513,7 +1520,7 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     Chroma::ColorPipelineParams cp;
     SpatialParams sp;
     FetchAllParams(inst, time, cp, sp);
-    std::shared_ptr<Chroma::Lut3D> lut = GetBakedLut(inst, cp);
+    std::shared_ptr<Chroma::Lut3D> lut = GetBakedLut(cp);
     const Chroma::Lut3D *lutPtr = lut.get();
 
     // Geometry for spatial modules: use the full source frame, not just the render window
@@ -1523,6 +1530,7 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     float aspect = (float)frameW / (float)std::max(1, frameH);
     float grainScale = std::max(0.5f, (float)frameH / 1080.0f);
     int frame = (int)std::lround(time);
+    const bool wantSnapshot = WantAiSnapshot(inst, time);
 
     // ---- GPU path (Metal / OpenCL): images are device buffers --------------
     {
@@ -1565,11 +1573,7 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
             ok = Chroma::OpenCLRenderFrame(queue, src.data, dst.data, gp, lutPtr, cp.Hash(), &err);
 #endif
             // AI snapshot of the source (captures automatically on first render or frame time change)
-            bool wantSnap = false;
-            {
-                std::lock_guard<std::mutex> lock(inst->aiMutex);
-                wantSnap = inst->aiCaptureWanted || !inst->aiSnapshot.Valid() || std::fabs(time - inst->aiSnapshotTime) > 1e-4;
-            }
+            const bool wantSnap = wantSnapshot;
             if (ok && wantSnap && frameW > 0 && frameH > 0) {
                 std::vector<float> host;
                 size_t bytes = (size_t)frameH * (size_t)src.rowBytes;
@@ -1594,6 +1598,10 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
     }
 
     // Pass 1: colour LUT + vignette + grain
+    const bool fastLut = lutPtr && lutPtr->IsUnit3D();
+    const int srcCh = src.channels, dstCh = dst.channels;
+    // Part of the window that is covered by the source; everything else is transparent black
+    const int sx1 = std::max(win.x1, src.bounds.x1), sx2 = std::min(win.x2, src.bounds.x2);
     ParallelFor([&](int task, int count) {
         int H = win.y2 - win.y1;
         int per = (H + count - 1) / count;
@@ -1603,48 +1611,47 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
             float ny = ((float)(y - src.bounds.y1) + 0.5f) / (float)frameH;
             // OFX images are bottom-up; vignette centre Y is expressed top-down like the UI
             ny = 1.0f - ny;
-            for (int x = win.x1; x < win.x2; ++x) {
-                float *d = dst.Pixel(x, y);
-                float r = 0.0f, g = 0.0f, b = 0.0f, a = 1.0f;
-                if (src.Contains(x, y)) {
-                    const float *s = src.Pixel(x, y);
-                    r = s[0]; g = s[1]; b = s[2];
-                    if (src.channels == 4) a = s[3];
-                } else {
-                    a = 0.0f;
+            const bool rowInside = y >= src.bounds.y1 && y < src.bounds.y2;
+            float *d = dst.Pixel(win.x1, y);
+            const float *s = (rowInside && sx1 < sx2) ? src.Pixel(sx1, y) : nullptr;
+            for (int x = win.x1; x < win.x2; ++x, d += dstCh) {
+                float rgb[3] = {0.0f, 0.0f, 0.0f};
+                float a = 0.0f;
+                if (s && x >= sx1 && x < sx2) {
+                    rgb[0] = s[0]; rgb[1] = s[1]; rgb[2] = s[2];
+                    a = (srcCh == 4) ? s[3] : 1.0f;
+                    s += srcCh;
                 }
 
-                if (lutPtr) {
-                    Chroma::RGBColor c = lutPtr->SampleTetrahedral(r, g, b);
-                    r = c.r; g = c.g; b = c.b;
+                if (fastLut) {
+                    lutPtr->SampleUnit(rgb[0], rgb[1], rgb[2], rgb);
+                } else if (lutPtr) {
+                    Chroma::RGBColor c = lutPtr->SampleTetrahedral(rgb[0], rgb[1], rgb[2]);
+                    rgb[0] = c.r; rgb[1] = c.g; rgb[2] = c.b;
                 }
 
                 if (sp.doVig) {
                     float nx = ((float)(x - src.bounds.x1) + 0.5f) / (float)frameW;
-                    Chroma::RGBColor c = Chroma::ApplyAdvancedVignette(Chroma::RGBColor(r, g, b, a), nx, ny, aspect,
+                    Chroma::RGBColor c = Chroma::ApplyAdvancedVignette(Chroma::RGBColor(rgb[0], rgb[1], rgb[2], a), nx, ny, aspect,
                         sp.vigAmount, sp.vigSize, sp.vigFeather, sp.vigRound, sp.vigCX, sp.vigCY);
-                    r = c.r; g = c.g; b = c.b;
+                    rgb[0] = c.r; rgb[1] = c.g; rgb[2] = c.b;
                 }
 
                 if (sp.doGrain) {
-                    Chroma::RGBColor c = Chroma::ApplyFilmGrain(Chroma::RGBColor(r, g, b, a), x - src.bounds.x1,
+                    Chroma::RGBColor c = Chroma::ApplyFilmGrain(Chroma::RGBColor(rgb[0], rgb[1], rgb[2], a), x - src.bounds.x1,
                         y - src.bounds.y1, frame, sp.grain, grainScale);
-                    r = c.r; g = c.g; b = c.b;
+                    rgb[0] = c.r; rgb[1] = c.g; rgb[2] = c.b;
                 }
 
-                d[0] = r; d[1] = g; d[2] = b;
-                if (dst.channels == 4) d[3] = a;
+                d[0] = rgb[0]; d[1] = rgb[1]; d[2] = rgb[2];
+                if (dstCh == 4) d[3] = a;
             }
         }
     });
 
     // AI snapshot of the source (CPU path; captures automatically on first render or frame time change)
     {
-        bool wantSnap = false;
-        {
-            std::lock_guard<std::mutex> lock(inst->aiMutex);
-            wantSnap = inst->aiCaptureWanted || !inst->aiSnapshot.Valid() || std::fabs(time - inst->aiSnapshotTime) > 1e-4;
-        }
+        const bool wantSnap = wantSnapshot;
         if (wantSnap && frameW > 0 && frameH > 0 && src.rowBytes > 0) {
             Chroma::FrameSnapshot snap;
             Chroma::BuildSnapshot(src.data, frameW, frameH, src.rowBytes / (int)sizeof(float), src.channels, true, 320, snap);
@@ -1695,10 +1702,7 @@ static OfxStatus PluginMainEntry(const char *action, const void *handle, OfxProp
         if (std::strcmp(action, kOfxImageEffectActionGetClipPreferences) == 0) return ActionGetClipPreferences(effect, outArgs);
         if (std::strcmp(action, kOfxImageEffectActionRender) == 0) return ActionRender(effect, inArgs);
         if (std::strcmp(action, kOfxActionPurgeCaches) == 0) {
-            if (PluginInstance *inst = GetInstance(effect)) {
-                std::lock_guard<std::mutex> lock(inst->cacheMutex);
-                inst->bakedCache.clear();
-            }
+            Chroma::BakeCache::Instance().Clear();
             return kOfxStatOK;
         }
         if (std::strcmp(action, kOfxActionSyncPrivateData) == 0) return kOfxStatOK;

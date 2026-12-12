@@ -78,15 +78,19 @@ void BuildSnapshot(const float* data, int width, int height, int rowFloats, int 
     int w = std::max(1, width / ds), h = std::max(1, height / ds);
     out.width = w; out.height = h;
     out.rgb.assign((size_t)w * h * 3, 0.0f);
-    float inv = 1.0f / (float)(ds * ds);
+    // A thumbnail for analysis does not need every source pixel: at most 4x4 evenly spaced taps
+    // per cell keeps this well under a millisecond even for 8K frames.
+    const int step = std::max(1, ds / 4);
+    const int taps = (ds + step - 1) / step;
+    float inv = 1.0f / (float)(taps * taps);
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             float acc[3] = {0, 0, 0};
-            for (int sy = 0; sy < ds; ++sy) {
+            for (int sy = 0; sy < ds; sy += step) {
                 int row = y * ds + sy;
                 if (bottomUp) row = height - 1 - row;
                 const float* line = data + (size_t)row * rowFloats;
-                for (int sx = 0; sx < ds; ++sx) {
+                for (int sx = 0; sx < ds; sx += step) {
                     const float* p = line + (size_t)(x * ds + sx) * channels;
                     acc[0] += p[0]; acc[1] += p[1]; acc[2] += p[2];
                 }

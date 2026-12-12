@@ -436,9 +436,74 @@ static void RenderChart(const std::string& outDir) {
     std::printf("Chart images written to %s\n", outDir.c_str());
 }
 
+// The interactive bake cache must be invisible: whatever sequence of edits a colourist makes,
+// the cached/staged bake has to equal an uncached bake bit for bit.
+static void TestBakeCache() {
+    std::printf("Bake cache\n");
+    BakeCache cache;
+    ColorPipelineParams p;
+    unsigned seed = 12345u;
+    auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (float)((seed >> 8) & 0xffff) / 65535.0f; };
+    int mismatches = 0, bakes = 0;
+    const int n = 17;
+    for (int step = 0; step < 220; ++step) {
+        // Either keep dragging the same control (most steps) or jump to another one
+        static int control = 0;
+        if (step % 6 == 0) control = (int)(rnd() * 15.99f);
+        switch (control) {
+            case 0: p.cameraProfile = (int)(rnd() * 5.99f); break;
+            case 1: p.basic.exposure = rnd() - 0.5f; break;
+            case 2: p.basic.contrast = 0.8f + 0.5f * rnd(); break;
+            case 3: p.blackPoint = 10.0f * rnd(); p.whitePoint = 10.0f * rnd(); break;
+            case 4: p.movieReference = (int)(rnd() * 16.99f); break;
+            case 5: p.movieIntensity = 150.0f * rnd(); break;
+            case 6: p.movieSkinProtect = 100.0f * rnd(); break;
+            case 7: p.creativeLook = (int)(rnd() * 65.99f); break;
+            case 8: p.creativeIntensity = 200.0f * rnd(); break;
+            case 9: p.finishingProfile = (int)(rnd() * 13.99f); break;
+            case 10: p.finishingIntensity = 100.0f * rnd(); break;
+            case 11: p.splitHighSat = 40.0f * rnd(); p.filmDensity = 40.0f * rnd(); break;
+            case 12: p.skinProtection = 100.0f * rnd(); p.skinSmoothness = 50.0f * rnd(); break;
+            case 13: p.redBoost = 60.0f * rnd() - 30.0f; break;
+            case 14: p.movieHighlightRoll = 100.0f * rnd(); p.movieWarmth = 40.0f * rnd() - 20.0f; break;
+            default: p.punchIntensity = 100.0f * rnd(); break;
+        }
+        if (p.IsIdentity()) continue;
+        auto cached = BakePipelineLut(p, n, nullptr, &cache);
+        auto direct = BakePipelineLut(p, n);
+        ++bakes;
+        if (std::memcmp(cached->Data(), direct->Data(), sizeof(RGBColor) * n * n * n) != 0) ++mismatches;
+        // and the staged evaluation must agree with the plain per-pixel entry point
+        ColorPipeline pipe(p);
+        RGBColor a = pipe.Evaluate(RGBColor(0.25f, 0.5f, 0.75f));
+        RGBColor c = direct->Data()[4 + 8 * n + 12 * n * n];
+        if (a.r != c.r || a.g != c.g || a.b != c.b) ++mismatches;
+    }
+    std::printf("  %d edit steps baked with and without the cache: %d mismatches\n", bakes, mismatches);
+    CHECK(bakes > 150, "bake cache test must exercise many states");
+    CHECK(mismatches == 0, "cached bake must be bit-identical to an uncached bake");
+
+    // GetOrBake returns the same finished LUT for the same parameters
+    ColorPipelineParams q; q.creativeLook = 3;
+    auto l1 = cache.GetOrBake(q, n, nullptr), l2 = cache.GetOrBake(q, n, nullptr);
+    CHECK(l1 && l1 == l2, "finished LUTs must be reused");
+    CHECK(cache.GetOrBake(ColorPipelineParams(), n, nullptr) == nullptr, "identity pipeline needs no LUT");
+
+    // The inlined render sampler matches the reference sampler
+    float maxd = 0.0f;
+    for (int i = 0; i < 5000; ++i) {
+        float r = rnd() * 1.2f - 0.1f, g = rnd() * 1.2f - 0.1f, b = rnd() * 1.2f - 0.1f, o[3];
+        l1->SampleUnit(r, g, b, o);
+        RGBColor ref = l1->SampleTetrahedral(r, g, b);
+        maxd = std::max(maxd, std::max(std::fabs(o[0] - ref.r), std::max(std::fabs(o[1] - ref.g), std::fabs(o[2] - ref.b))));
+    }
+    CHECK(maxd == 0.0f, "SampleUnit must match SampleTetrahedral exactly");
+}
+
 int main(int argc, char** argv) {
     TestDecoders();
     TestLut();
+    TestBakeCache();
     TestLooks();
     TestAi();
     for (int i = 1; i < argc; ++i) {
