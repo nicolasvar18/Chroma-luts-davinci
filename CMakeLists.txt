@@ -1,5 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
-project(ChromaPro VERSION 1.0.4 LANGUAGES CXX)
+if (MSVC)
+    cmake_policy(SET CMP0091 NEW)
+    # Link CRT statically (/MT) into the OFX DLL so Windows hosts (which often bundle
+    # an older msvcp140.dll in Resolve's app directory) never fail LoadLibrary or hit
+    # VS 2022/2026 std::mutex ABI mismatches. No C++ STL/heap crosses the C OFX ABI.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+project(ChromaPro VERSION 1.1.1 LANGUAGES CXX)
 if (APPLE)
     enable_language(OBJCXX)
 endif()
@@ -20,7 +27,7 @@ if (APPLE)
 endif()
 
 if (MSVC)
-    add_compile_definitions(NOMINMAX _CRT_SECURE_NO_WARNINGS)
+    add_compile_definitions(NOMINMAX _CRT_SECURE_NO_WARNINGS _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
 endif()
 
 include_directories(
@@ -141,7 +148,10 @@ if (CHROMA_BUILD_TOOLS)
 
     # Mock OpenFX host: loads the real ChromaPro.ofx with dlopen and exercises it end-to-end
     add_executable(chroma_mockhost tools/mockhost/mockhost.cpp)
-    if (UNIX AND NOT APPLE)
+    if (MSVC)
+        # Keep mockhost on /MD (just like DaVinci Resolve) to test /MD host loading /MT ChromaPro.ofx
+        set_target_properties(chroma_mockhost PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+    elseif (UNIX AND NOT APPLE)
         target_link_libraries(chroma_mockhost PRIVATE dl pthread)
     endif()
     add_dependencies(chroma_mockhost ChromaPro)

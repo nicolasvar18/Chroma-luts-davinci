@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. v1.1.0)'
+        description: 'Release version (e.g. v1.1.1)'
         required: true
-        default: 'v1.1.0'
+        default: 'v1.1.1'
 
 permissions:
   contents: write
@@ -49,6 +49,10 @@ jobs:
             * **Windows**: [`ChromaPro_Windows_Setup.exe`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_Windows_Setup.exe)
             * **macOS**: [`ChromaPro_macOS.zip`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_macOS.zip) (Universal 2: Apple Silicon / Intel)
             * **Linux**: [`ChromaPro_Linux.tar.gz`](https://github.com/${{ github.repository }}/releases/download/${{ steps.vars.outputs.tag }}/ChromaPro_Linux.tar.gz)
+
+            ### 🪟 Nota para Windows
+            * Ejecuta `ChromaPro_Windows_Setup.exe` con **DaVinci Resolve cerrado** y acepta el permiso de **Administrador (UAC)** para instalar el plugin OpenFX en `C:\Program Files\Common Files\OFX\Plugins`, los 145 LUTs + DCTL en `C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\LUT` y refrescar el caché `OFXPluginCache*.xml`.
+            * Luego abre DaVinci Resolve y ve a **Color → Efectos (Effects) → OpenFX → Filters → Color → Chroma Pro**.
 
             ### 🍎 Nota para macOS (Gatekeeper)
             ```bash
@@ -94,6 +98,7 @@ jobs:
           python tools/package_bundle.py
           mkdir -p dist/ChromaPro.ofx.bundle/Contents/Win64
           cp build/Release/ChromaPro.ofx dist/ChromaPro.ofx.bundle/Contents/Win64/
+          ./build/Release/chroma_mockhost.exe dist/ChromaPro.ofx.bundle/Contents/Win64/ChromaPro.ofx
 
       - name: Install PyInstaller
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -102,7 +107,38 @@ jobs:
       - name: Compile Standalone Installer Executable
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |
-          pyinstaller --noconfirm --onefile --windowed --add-data "dist/DaVinci_Resolve_Pack;dist/DaVinci_Resolve_Pack" --add-data "dist/ChromaPro.ofx.bundle;dist/ChromaPro.ofx.bundle" --name "ChromaPro_Windows_Setup" installer_app.py
+          pyinstaller --noconfirm --onefile --windowed --uac-admin --add-data "dist/DaVinci_Resolve_Pack;dist/DaVinci_Resolve_Pack" --add-data "dist/ChromaPro.ofx.bundle;dist/ChromaPro.ofx.bundle" --name "ChromaPro_Windows_Setup" installer_app.py
+
+      - name: Verify Windows OFX Binary & UAC Manifest
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          python - << 'EOF'
+          import pefile
+
+          ofx_path = "dist/ChromaPro.ofx.bundle/Contents/Win64/ChromaPro.ofx"
+          pe = pefile.PE(ofx_path)
+          assert pe.FILE_HEADER.Machine == 0x8664, f"Expected x64 OFX binary, got {hex(pe.FILE_HEADER.Machine)}"
+          assert pe.is_dll(), "ChromaPro.ofx is not a DLL"
+
+          exports = {e.name.decode("utf-8", errors="ignore") for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name}
+          for req in ("OfxGetNumberOfPlugins", "OfxGetPlugin", "OfxSetHost"):
+              assert req in exports, f"Missing OpenFX export {req}: {sorted(exports)}"
+
+          imports = [d.dll.decode("utf-8", errors="ignore").lower() for d in pe.DIRECTORY_ENTRY_IMPORT]
+          bad_crt = [dll for dll in imports if "vcruntime" in dll or "msvcp" in dll]
+          assert not bad_crt, f"Dynamic MSVC runtime leaked into OFX DLL: {bad_crt}"
+          print("OFX exports:", sorted(exports))
+          print("OFX imports:", imports)
+
+          exe_path = "dist/ChromaPro_Windows_Setup.exe"
+          with open(exe_path, "rb") as f:
+              raw = f.read()
+          assert b"requireAdministrator" in raw or "requireAdministrator".encode("utf-16le") in raw, (
+              "ChromaPro_Windows_Setup.exe missing UAC requireAdministrator manifest"
+          )
+          print("Verified ChromaPro_Windows_Setup.exe UAC manifest & bundle integrity.")
+          EOF
 
       - name: Upload Windows Installer to Release
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'

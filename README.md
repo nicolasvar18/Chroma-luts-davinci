@@ -5,12 +5,19 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
 [![DaVinci Resolve](https://img.shields.io/badge/DaVinci%20Resolve-17%20%7C%2018%20%7C%2019%20%7C%2020-orange)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
 
-> ### 📥 [Descargar la última versión — v1.1.0 (GitHub Releases)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
-> * **Windows**: `ChromaPro_Windows_Setup.exe` (instalador de doble clic)
+> ### 📥 [Descargar la última versión — v1.1.1 (GitHub Releases)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
+> * **Windows**: `ChromaPro_Windows_Setup.exe` (instalador de doble clic con elevación UAC para OpenFX + LUTs + DCTL)
 > * **macOS**: `ChromaPro_macOS.zip` (Universal 2: Apple Silicon + Intel)
 > * **Linux**: `ChromaPro_Linux.tar.gz`
 
 **Chroma Pro** convierte material **LOG** (con soporte de máxima precisión para **Apple Log de iPhone 15/16/17 Pro**) a **Rec.709** y añade en un solo nodo todo lo que necesitas para un acabado cinematográfico profesional: 65 LUTs creativas, 16 referencias de películas (*Movie References*), 13 perfiles de *finishing*, protección de piel, split toning 3-vías con densidad fílmica, color punch, viñeta, grano fílmico, halación + Pro-Mist Glow, asistente IA y automatización multicapa en DaVinci Resolve.
+
+---
+
+## 🆕 Novedades de la v1.1.1 (Fix Windows OpenFX + Instalador)
+
+* **Plugin OpenFX visible en Color Page (Windows)**: compilación con runtime estático (`/MT`) + `_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR` para eliminar fallos silenciosos de carga en Windows (`msvcp140.dll` / VC++ Redistributable) dentro de DaVinci Resolve.
+* **Instalador Windows con permisos Administrador (UAC)**: `ChromaPro_Windows_Setup.exe` solicita elevación UAC, instala `ChromaPro.ofx.bundle` en `C:\Program Files\Common Files\OFX\Plugins`, los LUTs + `Chroma_Pro.dctl` en `C:\ProgramData\Blackmagic Design\DaVinci Resolve\Support\LUT`, el script multicapa en `Fusion\Scripts` y limpia automáticamente cachés antiguos (`OFXPluginCache*.xml`) para que DaVinci Resolve muestre **Chroma Pro** al reiniciar en **Color → Effects → OpenFX → Filters → Color**.
 
 ---
 
