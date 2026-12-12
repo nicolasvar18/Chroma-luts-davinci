@@ -500,6 +500,24 @@ static void TestBakeCache() {
     // Same formula, but compilers may round the last bit differently between the two code paths
     std::printf("  inlined render sampler vs reference sampler: max abs diff = %.2e\n", maxd);
     CHECK(maxd <= 1e-6f, "SampleUnit must match SampleTetrahedral");
+
+    // The row grain used by the CPU render must equal the per-pixel reference (which the GPU kernels mirror)
+    float maxg = 0.0f;
+    for (int variant = 0; variant < 6; ++variant) {
+        GrainParams gp; gp.intensity = 70.0f; gp.size = 1.0f + variant * 0.7f; gp.roughness = 20.0f * variant;
+        gp.monochrome = (variant % 2) == 0;
+        const int count = 257, px0 = -5 + variant * 3, py = 13 * variant - 7, frame = 3 + variant;
+        const float scale = 0.5f + 0.6f * variant;
+        std::vector<float> row((size_t)count * 4), ref((size_t)count * 4);
+        for (size_t i = 0; i < row.size(); ++i) row[i] = ref[i] = rnd();
+        ApplyFilmGrainRow(row.data(), 4, count, px0, py, frame, gp, scale);
+        for (int i = 0; i < count; ++i) {
+            RGBColor c = ApplyFilmGrain(RGBColor(ref[i * 4], ref[i * 4 + 1], ref[i * 4 + 2]), px0 + i, py, frame, gp, scale);
+            maxg = std::max(maxg, std::max(std::fabs(c.r - row[i * 4]), std::max(std::fabs(c.g - row[i * 4 + 1]), std::fabs(c.b - row[i * 4 + 2]))));
+        }
+    }
+    std::printf("  row film grain vs per-pixel reference: max abs diff = %.2e\n", maxg);
+    CHECK(maxg <= 1e-6f, "ApplyFilmGrainRow must match ApplyFilmGrain");
 }
 
 int main(int argc, char** argv) {

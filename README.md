@@ -5,12 +5,19 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
 [![DaVinci Resolve](https://img.shields.io/badge/DaVinci%20Resolve-17%20%7C%2018%20%7C%2019%20%7C%2020-orange)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
 
-> ### 📥 [Descargar la última versión — v1.2.0 (GitHub Releases)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
+> ### 📥 [Descargar la última versión — v1.2.1 (GitHub Releases)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
 > * **Windows**: `ChromaPro_Windows_Setup.exe` (instalador de doble clic con elevación UAC para OpenFX + LUTs + DCTL)
 > * **macOS**: `ChromaPro_macOS.zip` (Universal 2: Apple Silicon + Intel)
 > * **Linux**: `ChromaPro_Linux.tar.gz`
 
 **Chroma Pro** convierte material **LOG** (con soporte de máxima precisión para **Apple Log de iPhone 15/16/17 Pro**) a **Rec.709** y añade en un solo nodo todo lo que necesitas para un acabado cinematográfico profesional: 65 LUTs creativas, 16 referencias de películas (*Movie References*), 13 perfiles de *finishing*, protección de piel, split toning 3-vías con densidad fílmica, color punch, viñeta, grano fílmico, halación + Pro-Mist Glow, asistente IA y automatización multicapa en DaVinci Resolve.
+
+---
+
+## 🆕 Novedades de la v1.2.1 (Grano más rápido en CPU)
+
+* **Film Grain ~2× más rápido en la ruta CPU** (la que usa Resolve en Windows con NVIDIA en modo CUDA): el ruido se calcula por filas reutilizando la parte común, con el mismo resultado visual.
+* **Recomendación Windows + NVIDIA**: para que el plugin use la GPU, elegir *Preferences → System → Memory and GPU → GPU Processing Mode → OpenCL* (desmarcando *Auto*) y reiniciar Resolve.
 
 ---
 

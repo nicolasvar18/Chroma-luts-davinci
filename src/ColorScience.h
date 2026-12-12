@@ -193,6 +193,9 @@ struct GrainParams {
 // Returns zero-mean grain delta (r,g,b) for a pixel; scale = pixel scale factor (height/1080 * renderScale)
 void FilmGrainNoise(int px, int py, int frame, const GrainParams& gp, float scale, float& nr, float& ng, float& nb);
 RGBColor ApplyFilmGrain(const RGBColor& in, int px, int py, int frame, const GrainParams& gp, float scale);
+// Same result as ApplyFilmGrain for a whole row of interleaved pixels (rgb at p[0..2], 'stride' floats
+// apart), several times faster: the row part of every hash and the noise lattice are reused between pixels.
+void ApplyFilmGrainRow(float* rgb, int stride, int count, int px0, int py, int frame, const GrainParams& gp, float scale);
 
 } // namespace Chroma
 

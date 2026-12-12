@@ -965,4 +965,83 @@ RGBColor ApplyFilmGrain(const RGBColor& in, int px, int py, int frame, const Gra
     return RGBColor(clampf(in.r + nr * amp), clampf(in.g + ng * amp), clampf(in.b + nb * amp), in.a);
 }
 
+// ---- Row version -----------------------------------------------------------
+// Hash3(x, y, z) = HashU(x*K ^ HashU(y*K2 ^ HashU(z*K3))): everything but the outer round is constant
+// along a row, and lattice values only change when the pixel crosses into the next noise cell.
+namespace {
+inline unsigned int RowSeed(int y, int z) {
+    return HashU((unsigned int)y * 0x85EBCA77U ^ HashU((unsigned int)z * 0xC2B2AE3DU));
+}
+inline float HashRow(int x, unsigned int rowSeed) {
+    unsigned int h = HashU((unsigned int)x * 0x9E3779B1U ^ rowSeed);
+    return (float)(h & 0x00FFFFFFU) / (float)0x00FFFFFFU;
+}
+// One octave of value noise evaluated along a row
+struct NoiseRow {
+    unsigned int s0, s1; // row seeds for iy and iy + 1
+    float ty;            // smoothed vertical fraction
+    int ix = 0;
+    bool valid = false;
+    float n00 = 0, n10 = 0, n01 = 0, n11 = 0;
+    NoiseRow(float fy, int frame, int seed) {
+        int iy = (int)std::floor(fy);
+        float t = fy - iy;
+        ty = t * t * (3.0f - 2.0f * t);
+        int z = frame * 131 + seed;
+        s0 = RowSeed(iy, z); s1 = RowSeed(iy + 1, z);
+    }
+    inline float At(float fx) {
+        int x = (int)std::floor(fx);
+        if (!valid || x != ix) {
+            if (valid && x == ix + 1) { n00 = n10; n01 = n11; }
+            else { n00 = HashRow(x, s0); n01 = HashRow(x, s1); }
+            n10 = HashRow(x + 1, s0); n11 = HashRow(x + 1, s1);
+            ix = x; valid = true;
+        }
+        float tx = fx - x;
+        tx = tx * tx * (3.0f - 2.0f * tx);
+        float nx0 = lerpf(n00, n10, tx), nx1 = lerpf(n01, n11, tx);
+        return lerpf(nx0, nx1, ty) - 0.5f;
+    }
+};
+}
+
+void ApplyFilmGrainRow(float* p, int stride, int count, int px0, int py, int frame, const GrainParams& gp, float scale) {
+    if (gp.intensity <= 1e-4f || count <= 0) return;
+    const float cell = std::max(0.75f, gp.size * scale);
+    const float fy = (float)py / cell;
+    NoiseRow o1(fy, frame, 11), o2(fy * 2.1f + 3.1f, frame, 29);
+    const int cy = (int)std::floor(fy);
+    const unsigned int sHard = RowSeed(cy, frame * 131 + 5);
+    const unsigned int sCr = RowSeed(cy, frame * 131 + 71), sCb = RowSeed(cy, frame * 131 + 97);
+    const float rough = clampf(gp.roughness / 100.0f);
+    const float gain = (gp.intensity / 100.0f) * 0.10f;
+    int lastCx = 0; bool haveCell = false;
+    float hard = 0.0f, cr = 0.0f, cb = 0.0f;
+    for (int i = 0; i < count; ++i, p += stride) {
+        const float fx = (float)(px0 + i) / cell;
+        float soft = o1.At(fx) * 1.9f + o2.At(fx * 2.1f + 7.3f) * 0.9f;
+        int cx = (int)std::floor(fx);
+        if (!haveCell || cx != lastCx) {
+            hard = (HashRow(cx, sHard) - 0.5f) * 1.6f;
+            if (!gp.monochrome) {
+                cr = (HashRow(cx, sCr) - 0.5f) * 0.35f;
+                cb = (HashRow(cx, sCb) - 0.5f) * 0.35f;
+            }
+            lastCx = cx; haveCell = true;
+        }
+        float n = lerpf(soft, hard, rough);
+        float nr = n, ng = n, nb = n;
+        if (!gp.monochrome) { nr += cr; nb += cb; ng -= 0.5f * (cr + cb); }
+
+        float y = clampf(Luma709(p[0], p[1], p[2]));
+        float midZone = 4.0f * y * (1.0f - y);
+        float shadowZone = (1.0f - y) * (1.0f - y);
+        float highZone = y * y;
+        float response = (shadowZone * gp.shadows + midZone * gp.midtones + highZone * gp.highlights) / 100.0f;
+        float amp = response * gain;
+        p[0] = clampf(p[0] + nr * amp); p[1] = clampf(p[1] + ng * amp); p[2] = clampf(p[2] + nb * amp);
+    }
+}
+
 } // namespace Chroma

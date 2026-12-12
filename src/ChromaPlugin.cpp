@@ -1637,14 +1637,12 @@ static OfxStatus ActionRender(OfxImageEffectHandle effect, OfxPropertySetHandle 
                     rgb[0] = c.r; rgb[1] = c.g; rgb[2] = c.b;
                 }
 
-                if (sp.doGrain) {
-                    Chroma::RGBColor c = Chroma::ApplyFilmGrain(Chroma::RGBColor(rgb[0], rgb[1], rgb[2], a), x - src.bounds.x1,
-                        y - src.bounds.y1, frame, sp.grain, grainScale);
-                    rgb[0] = c.r; rgb[1] = c.g; rgb[2] = c.b;
-                }
-
                 d[0] = rgb[0]; d[1] = rgb[1]; d[2] = rgb[2];
                 if (dstCh == 4) d[3] = a;
+            }
+            if (sp.doGrain) {
+                Chroma::ApplyFilmGrainRow(dst.Pixel(win.x1, y), dstCh, win.x2 - win.x1, win.x1 - src.bounds.x1,
+                                          y - src.bounds.y1, frame, sp.grain, grainScale);
             }
         }
     });
