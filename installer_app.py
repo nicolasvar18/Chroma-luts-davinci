@@ -171,7 +171,7 @@ class ChromaInstallerApp(tk.Tk):
 
         tk.Label(
             title_frame,
-            text=f" v1.1.1 • {self.system_os} ",
+            text=f" v1.2.0 • {self.system_os} ",
             font=("Segoe UI", 9, "bold"),
             fg="#121214",
             bg="#F97316",
@@ -472,7 +472,7 @@ class ChromaInstallerApp(tk.Tk):
         self.install_btn.config(state="normal", text="INSTALLATION COMPLETE", bg="#10B981")
         details = "\n".join(f"  • {line}" for line in self._installed_summary)
         msg = (
-            "Chroma Pro v1.1.1 was successfully installed!\n\n"
+            "Chroma Pro v1.2.0 was successfully installed!\n\n"
             f"Installed Components:\n{details}\n\n"
             "How to find Chroma Pro in DaVinci Resolve:\n"
             "1. Restart DaVinci Resolve completely (so it rescans OpenFX plugins).\n"

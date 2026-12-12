@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(ChromaPro VERSION 1.1.1 LANGUAGES CXX)
+project(ChromaPro VERSION 1.2.0 LANGUAGES CXX)
 if (APPLE)
     enable_language(OBJCXX)
 endif()

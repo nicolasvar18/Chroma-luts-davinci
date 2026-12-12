@@ -5,12 +5,22 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
 [![DaVinci Resolve](https://img.shields.io/badge/DaVinci%20Resolve-17%20%7C%2018%20%7C%2019%20%7C%2020-orange)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
 
-> ### 📥 [Descargar la última versión — v1.1.1 (GitHub Releases)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
+> ### 📥 [Descargar la última versión — v1.2.0 (GitHub Releases)](https://github.com/nicolasvar18/Chroma-luts-davinci/releases/latest)
 > * **Windows**: `ChromaPro_Windows_Setup.exe` (instalador de doble clic con elevación UAC para OpenFX + LUTs + DCTL)
 > * **macOS**: `ChromaPro_macOS.zip` (Universal 2: Apple Silicon + Intel)
 > * **Linux**: `ChromaPro_Linux.tar.gz`
 
 **Chroma Pro** convierte material **LOG** (con soporte de máxima precisión para **Apple Log de iPhone 15/16/17 Pro**) a **Rec.709** y añade en un solo nodo todo lo que necesitas para un acabado cinematográfico profesional: 65 LUTs creativas, 16 referencias de películas (*Movie References*), 13 perfiles de *finishing*, protección de piel, split toning 3-vías con densidad fílmica, color punch, viñeta, grano fílmico, halación + Pro-Mist Glow, asistente IA y automatización multicapa en DaVinci Resolve.
+
+---
+
+## 🆕 Novedades de la v1.2.0 (Edición fluida + color más limpio)
+
+* **Edición fluida**: al mover un control solo se recalcula la parte del color que cambia (antes se recalculaba todo el LUT 65³). Mover la intensidad de un look pasó de ~33 ms a ~1 ms por paso, con resultado idéntico bit a bit.
+* **Reproducción sin tirones**: ya no se copia cada cuadro de la GPU a memoria para la miniatura del asistente IA; solo se captura al estar detenido en un cuadro o cuando la IA lo pide.
+* **LUT directo a GPU** (Metal / OpenCL) sin remuestreo, y bucle de render CPU más ajustado.
+* **Neutros y pieles más limpios**: las ventanas de tono de los looks y la máscara de piel entran de forma gradual con la saturación, lo que reduce ~3× la amplificación de ruido de cámara en grises, cielos y sombras de piel. Se regeneraron los `.cube` y el DCTL.
+* **Nota Windows + NVIDIA**: el plugin acelera por OpenCL; en modo CUDA Resolve lo ejecuta por CPU. Para máxima fluidez usar *Preferences → Memory and GPU → GPU Processing Mode → OpenCL*.
 
 ---
 
