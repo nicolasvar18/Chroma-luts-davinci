@@ -497,7 +497,9 @@ static void TestBakeCache() {
         RGBColor ref = l1->SampleTetrahedral(r, g, b);
         maxd = std::max(maxd, std::max(std::fabs(o[0] - ref.r), std::max(std::fabs(o[1] - ref.g), std::fabs(o[2] - ref.b))));
     }
-    CHECK(maxd == 0.0f, "SampleUnit must match SampleTetrahedral exactly");
+    // Same formula, but compilers may round the last bit differently between the two code paths
+    std::printf("  inlined render sampler vs reference sampler: max abs diff = %.2e\n", maxd);
+    CHECK(maxd <= 1e-6f, "SampleUnit must match SampleTetrahedral");
 }
 
 int main(int argc, char** argv) {
