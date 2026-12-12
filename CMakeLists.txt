@@ -1,11 +1,4 @@
 cmake_minimum_required(VERSION 3.16)
-if (MSVC)
-    cmake_policy(SET CMP0091 NEW)
-    # Link CRT statically (/MT) into the OFX DLL so Windows hosts (which often bundle
-    # an older msvcp140.dll in Resolve's app directory) never fail LoadLibrary or hit
-    # VS 2022/2026 std::mutex ABI mismatches. No C++ STL/heap crosses the C OFX ABI.
-    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-endif()
 project(ChromaPro VERSION 1.1.1 LANGUAGES CXX)
 if (APPLE)
     enable_language(OBJCXX)
@@ -27,6 +20,10 @@ if (APPLE)
 endif()
 
 if (MSVC)
+    # Link CRT statically (/MT) into the OFX DLL so Windows hosts (which often bundle
+    # an older msvcp140.dll in Resolve's app directory) never fail LoadLibrary or hit
+    # VS 2022/2026 std::mutex ABI mismatches. No C++ STL/heap crosses the C OFX ABI.
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     add_compile_definitions(NOMINMAX _CRT_SECURE_NO_WARNINGS _DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
 endif()
 
@@ -68,6 +65,9 @@ else()
     list(APPEND CHROMA_CORE_SOURCES src/HttpClient.cpp)
 endif()
 add_library(chroma_core STATIC ${CHROMA_CORE_SOURCES})
+if (MSVC)
+    set_target_properties(chroma_core PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 if (APPLE)
     target_link_libraries(chroma_core PUBLIC "-framework Metal" "-framework Foundation" "-framework CoreFoundation")
 elseif (WIN32)
@@ -105,6 +105,7 @@ set_target_properties(ChromaPro PROPERTIES
     OUTPUT_NAME "ChromaPro"
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
+    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
 )
 if (MSVC)
     target_compile_options(ChromaPro PRIVATE /O2 /W3)
